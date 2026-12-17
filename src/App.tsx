@@ -46,7 +46,7 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
           ))}
         </nav>
         <button type="button" className="abmelden" onClick={() => { localStorage.removeItem(NAME_KEY); setName(""); }}
-                title="Abmelden">{name} ⎋</button>
+                title={`Abmelden (${name})`} aria-label={`Abmelden (${name})`}>⎋</button>
       </header>
       {(s.fehler || offline) && <p className="fehler" role="alert">{s.fehler ?? FEHLER_SPEICHERN}</p>}
       <main>

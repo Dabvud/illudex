@@ -13,10 +13,13 @@ input, select { font: inherit; color: inherit; background: var(--flaeche); borde
 .app { max-width: 1200px; margin: 0 auto; padding-bottom: 3em; }
 .kopf { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: .5em .7em;
   background: linear-gradient(var(--rot), #8f1219); border-bottom: 2px solid #5a0a0f; }
-.reiter { display: flex; gap: .3em; flex: 1; }
-.reiter button { background: transparent; border-color: transparent; }
+/* 4 Reiter + Name müssen in 375 px passen; zur Not seitlich schiebbar statt die Seite zu verbreitern */
+.reiter { display: flex; gap: .15em; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.reiter button { background: transparent; border-color: transparent; padding: .45em .45em; white-space: nowrap; font-size: .92em; }
 .reiter button[aria-current="page"] { background: rgba(0,0,0,.3); border-color: rgba(255,255,255,.3); }
-.abmelden { background: rgba(0,0,0,.25); border: none; font-size: .9em; }
+.abmelden { background: rgba(0,0,0,.25); border: none; font-size: .95em; padding: .45em .6em; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
+.kopf { gap: .4em; padding: .5em .5em; }
+.kopf > img { flex-shrink: 0; }
 main { padding: .7em; }
 .raster { list-style: none; padding: 0; margin: 0; display: grid; gap: .6em; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 .karte { min-width: 0; }
