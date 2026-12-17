@@ -1,3 +1,5 @@
+import { Katalog } from "../src/ansichten/Katalog";
+import { form } from "../src/daten/form";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { baueThemen, baueTrainer } from "../scripts/katalog";
@@ -58,5 +60,23 @@ test("Themen filtern nach Pokémon und zeigen den Typ", async () => {
   expect(screen.queryByText("Eevee")).toBeNull();
   expect(screen.getByRole("button", { name: "Aquana 1" })).toBeVisible();
   fireEvent.click(screen.getByText("Alle (2)"));
-  expect(screen.getByRole("button", { name: "Eevee 1" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Eevee 1" })).toBeVisible();
+});
+
+test("N öffnet per Tastatur den Trainer und Zurück fokussiert ihn", async () => {
+  zeige(Katalog);
+  const feld = screen.getByRole("combobox", { name: "Karten suchen" });
+  fireEvent.change(feld, { target: { value: "N" } });
+  await screen.findByRole("option", { name: "Trainer N" });
+  fireEvent.keyDown(feld, { key: "Escape" });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  fireEvent.keyDown(feld, { key: "ArrowDown" });
+  fireEvent.keyDown(feld, { key: "Enter" });
+  fireEvent.click(await screen.findByText("← Zurück zu allen Trainern"));
+  expect(screen.getByText("N").closest("button")).toHaveFocus();
+});
+
+test("Formen priorisieren Proto, Mega und Regional vor dem Besitzer", () => {
+  expect(["Dunkles Glurak", "Proto-Groudon-EX", "Ns Mega-Glurak", "Rockos Alola-Kleinstein", "Ns Zorua"]
+    .map(form)).toEqual(["normal", "proto", "mega", "regional", "trainer"]);
 });

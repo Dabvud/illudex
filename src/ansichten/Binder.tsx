@@ -4,14 +4,33 @@ import { bildKlein, ladeAlle } from "../daten/laden";
 import { FEHLER_SPEICHERN } from "../sammlung/useSammlung";
 import type { AnsichtProps } from "./props";
 
-const suchtext = (t: string) => t.toLowerCase().replaceAll("ß", "ss").normalize("NFKD").replace(/\p{M}/gu, "");
+import { suchtext } from "../daten/suche";
+import { useOrt } from "../ort";
+import { MeineKarten } from "./binder/MeineKarten";
+import { Listen } from "./binder/Listen";
+import "../stil/binder.css";
 const leereFaecher = () => Array<string | null>(9).fill(null);
 
 type Eingabe = { art: "neu" | "umbenennen"; text: string } | { art: "loeschen" } | null;
 
-export function Binder({ name, speicher, s, oeffnen }: AnsichtProps) {
+export function Binder(props: AnsichtProps) {
+  const [ort, setzeOrt] = useOrt();
+  const bereich = ort.b === "seiten" || ort.b === "listen" ? ort.b : "karten";
+  return <>
+    <nav className="binder-wahl" aria-label="Binder">
+      {Object.entries({ karten: "Meine Karten", seiten: "Meine Seiten", listen: "Listen" }).map(([id, titel]) =>
+        <button key={id} aria-pressed={bereich === id} onClick={() => {
+          if (bereich !== id) setzeOrt({ b: id, bs: null, liste: null });
+        }}>{titel}</button>)}
+    </nav>
+    {bereich === "seiten" ? <MeineSeiten {...props} /> : bereich === "listen" ? <Listen {...props} /> : <MeineKarten {...props} />}
+  </>;
+}
+
+function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
   const seiten = Object.entries(s.sammlung.seiten).sort(([a], [b]) => a.localeCompare(b));
-  const [aktivId, setAktivId] = useState<string | null>(null);
+  const [{ bs: aktivId }, setzeOrt] = useOrt();
+  const setAktivId = (bs: string | null) => setzeOrt({ bs });
   const [eingabe, setEingabe] = useState<Eingabe>(null);
   const [fach, setFach] = useState<number | null>(null);
   const [suchen, setSuchen] = useState(false);
@@ -28,6 +47,7 @@ export function Binder({ name, speicher, s, oeffnen }: AnsichtProps) {
 
   const aktiv = seiten.find(([id]) => id === aktivId) ?? seiten[0];
   const seite = aktiv?.[1];
+  useEffect(() => { setFach(null); setEingabe(null); }, [aktiv?.[0]]);
 
   const speichern = (id: string, neu: BinderSeite) =>
     speicher.speichereSeite(name, id, neu).catch(() => s.setFehler(FEHLER_SPEICHERN));

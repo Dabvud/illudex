@@ -1,0 +1,37 @@
+/* Pokédex, Illudex, Wunschliste */
+.pokedex-filter { display: flex; flex-wrap: wrap; gap: .5em .8em; align-items: center; margin-bottom: .6em; }
+.pokedex-filter label { display: flex; align-items: center; gap: .3em; }
+.pokedex-filter input[type="search"] { min-width: 0; width: 11em; }
+.pokedex-fortschritt p { margin: 0 0 .2em; }
+.pokedex-fortschritt progress { width: 100%; height: .8em; }
+.pokedex-liste { display: grid; gap: .4em; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.pokedex-zeile { display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto auto; column-gap: .4em; align-items: center; text-align: left; padding: .3em; min-height: 44px; }
+.pokedex-zeile img { grid-row: span 2; }
+.pokedex-zeile strong { font-size: .85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pokedex-zeile .leise { font-size: .75em; }
+.pokedex-leer { opacity: .5; }
+.pokedex-leer img { filter: grayscale(1); }
+.pokedex-sprite { image-rendering: pixelated; }
+.pokedex-chips { display: flex; flex-wrap: wrap; gap: .3em; margin-bottom: .6em; }
+.pokedex-chips .chip { display: inline-flex; align-items: center; gap: .2em; }
+.reihe-sprite { image-rendering: pixelated; }
+
+.illu-werte { margin: 0 0 .5em; }
+.illu-aktionen { display: flex; flex-wrap: wrap; gap: .4em .8em; align-items: center; margin-bottom: .6em; }
+.illu-panel { border: 1px solid var(--flaeche); padding: .6em; margin-bottom: .7em; border-radius: 6px; }
+.illu-panel .zeile { display: flex; gap: .5em; justify-content: flex-end; flex-wrap: wrap; }
+.illu-budget-liste { max-height: 40vh; overflow: auto; display: grid; gap: .2em; margin: .4em 0; }
+.illu-budget-liste label { display: grid; grid-template-columns: auto 1fr auto; gap: .4em; align-items: center; }
+.illu-budget-liste label.aus { opacity: .55; }
+.illu-feld { position: relative; }
+.illu-feld .illu-info, .illu-feld .normale-karte { font-size: .7em; padding: 0 .25em .2em; }
+.illu-feld.normal img { filter: none; opacity: .85; }
+.normale-karte { color: var(--gruen); }
+.illu-herz { position: absolute; top: 4px; right: 4px; padding: .05em .35em; line-height: 1.2; }
+.illu-gross { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.herz { padding: .1em .3em; border: none; background: none; color: #e0465a; }
+.karte-preis { display: block; font-size: .75em; }
+@media (max-width: 420px) {
+  .illu-gross { grid-template-columns: repeat(2, 1fr); }
+  .pokedex-liste { grid-template-columns: 1fr 1fr; }
+}

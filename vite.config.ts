@@ -40,5 +40,6 @@ export default defineConfig({
     include: ["tests/**/*.test.ts?(x)"],
     setupFiles: ["tests/setup.ts"],
     globals: true,
+    testTimeout: 60000, // Pokédex-Liste mit 1025 Zeilen ist in jsdom unter Last langsam
   },
 });

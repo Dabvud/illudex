@@ -14,6 +14,8 @@ const sets: SetInfo[] = [
 ];
 const karte = (set: string, nr: string, name: string): Karte => ({ id: `${set}-${nr}`, nr, name, bild: null, set });
 const alle = [
+  { ...karte("sv03.5", "200", "Mega-Charizard"), dex: [6] },
+  { ...karte("sv03.5", "201", "Charizard"), dex: [6] },
   karte("swsh12.5", "070", "Glurak"), karte("swsh12.5gg", "GG70", "Mewtu V"),
   karte("sv03.5", "006", "Glurak-ex"), karte("sv03.5", "199", "Glurak-ex"), karte("sv03.5", "070", "Pokémon-Fänger"),
 ];
@@ -53,7 +55,7 @@ test("Vorschläge: Sets mit Kürzel und Kartennamen", () => {
 
 beforeEach(() => {
   leerePuffer();
-  const dateien: Record<string, unknown> = { "sets.json": sets, "suche.json": alle };
+  const dateien: Record<string, unknown> = { "sets.json": sets, "suche.json": alle, "trainer.json": [], "themen.json": [] };
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const pfad = url.replace(/^.*daten\//, "");
     return pfad in dateien ? new Response(JSON.stringify(dateien[pfad])) : new Response("", { status: 404 });
@@ -65,6 +67,17 @@ function Huelle() {
   const s = useSammlung(sp, "max");
   return <KartenSuche name="max" speicher={sp} s={s} oeffnen={() => {}} />;
 }
+
+test("Pokémon-Suche nutzt den Dex und stellt den Formfilter aus der Adresse wieder her", async () => {
+  history.replaceState(null, "", "/?r=katalog&q=Glurak&form=mega");
+  render(<Huelle />);
+  expect(await screen.findByRole("button", { name: "Mega-Charizard 200" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Charizard 201" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Alle" }));
+  expect(await screen.findByText(/MEW 201/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Charizard 201" })).toBeVisible();
+  expect(location.search).not.toContain("form=");
+});
 
 test("Block: leeres Feld zeigt nur das Feld, Tippen zeigt Raster", async () => {
   render(<Huelle />);

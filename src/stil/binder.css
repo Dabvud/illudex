@@ -1,0 +1,29 @@
+.binder-wahl, .binder-blatt { display: flex; justify-content: center; gap: .4em; align-items: center; }
+.binder-wahl { margin-bottom: 1em; }
+.binder-wahl button { padding-inline: .5em; }
+.binder-wahl button[aria-pressed=true], .binder-auto button[aria-pressed=true] {
+  background: var(--rot); border-color: #e0545d;
+}
+.binder-auto { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8em; overflow-wrap: anywhere; }
+.binder-auto label, .binder-auto input, .binder-auto button { max-width: 100%; }
+.binder-auto .binder-werkzeug label { display: flex; align-items: center; gap: .3em; min-height: 2.5em; }
+.binder-auto input[type=search] { min-width: 0; }
+.binder-blatt { gap: 1em; font-variant-numeric: tabular-nums; }
+.binder-blatt button { font-size: 1.15em; }
+.binder-buch { display: grid; gap: .5em; margin: auto; width: min(100%, 520px); touch-action: pan-y pinch-zoom; user-select: none; }
+.binder-buch .binder-raster { grid-template-rows: repeat(3, 1fr); }
+.binder-auto .binder-fach { font-size: 1rem; }
+.binder-auto .binder-fehlt img { filter: grayscale(.85) brightness(.65); }
+.binder-anzahl, .binder-preis { position: absolute; background: #101218e6; border-radius: .4em; padding: .2em .35em; font-size: .78rem; }
+.binder-anzahl { top: 3px; right: 3px; font-weight: bold; }
+.binder-eigen .binder-anzahl { background: var(--gruen); color: #04230b; }
+.binder-preis { bottom: 3px; left: 3px; }
+.binder-entfernen { margin-top: .25em; font-size: .85em; width: 100%; }
+@media (min-width: 900px) {
+  .binder-buch { width: min(100%, 1040px); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .binder-auto .raster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .binder-buch .binder-raster { padding: .35em; gap: .3em; }
+  .binder-entfernen { padding-inline: .2em; }
+}

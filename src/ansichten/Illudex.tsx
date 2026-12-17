@@ -1,55 +1,157 @@
 import { useEffect, useMemo, useState } from "react";
-import type { IlludexEintrag } from "../typen";
-import { bildKlein, ladeJson } from "../daten/laden";
-import { KartenRaster } from "./KartenRaster";
+import type { IlludexEintrag, Karte } from "../typen";
+import { bildGross, bildKlein, ladeAlle, ladeJson } from "../daten/laden";
+import { euro, preis, usePreisStand } from "../daten/preise";
+import { GENERATIONEN, dexText, inGen, kartenText, suchtext } from "../daten/reihe";
+import { kartenSchluessel } from "../sammlung/schluessel";
+import { useOrt } from "../ort";
 import type { AnsichtProps } from "./props";
+import "../stil/pokedex.css";
 
 const FILTER = ["Alle", "Fehlende", "Eigene"] as const;
-// letzte Dex-Nummer je Generation
-const GEN_ENDE = [151, 251, 386, 493, 649, 721, 809, 905, 1025];
-export const gen = (dex: number) => GEN_ENDE.findIndex(e => dex <= e) + 1;
-const suchtext = (t: string) => t.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
+const BASIS_KEY = "illudex.basis", BUDGET_KEY = "illudex.budget";
+export const gen = (dex: number) => GENERATIONEN.findIndex(([, bis]) => dex <= bis) + 1;
+type S = AnsichtProps["s"];
+
+/** Ohne bekannten Preis ans Ende. */
+const preisOder = (k: Karte, sonst: number) => preis(k) ?? sonst;
+const guenstigste = (karten: Karte[]) =>
+  karten.filter(k => preis(k) !== undefined).sort((a, b) => preis(a)! - preis(b)!)[0];
+/** „12,50“ → 1250; null = ungültig. */
+const centAus = (text: string) => {
+  const t = text.trim().replace(/\s|€/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+  const wert = Number(t);
+  return t !== "" && Number.isFinite(wert) && wert >= 0 ? Math.round(wert * 100) : null;
+};
+
+/** Kartenkacheln mit Preis und ♡ (Illudex-Pokémon, Wunschliste). Tippen schaltet Besitz, Lupe öffnet den Dialog. */
+export function Kacheln({ karten, s, oeffnen, gross = false, herz }: {
+  karten: Karte[]; s: S; oeffnen: AnsichtProps["oeffnen"]; gross?: boolean; herz: (k: Karte) => boolean;
+}) {
+  return (
+    <ul className={"raster" + (gross ? " illu-gross" : "")}>
+      {karten.map(k => {
+        const bild = gross ? bildGross(k) : bildKlein(k);
+        const meins = s.hat(k.id), gewuenscht = s.wunsch(k.id), p = preis(k);
+        return (
+          <li key={k.id} className={"karte" + (meins ? " besitz" : "")}>
+            <button type="button" className="karte-knopf" aria-pressed={meins}
+                    aria-label={`${k.name} ${k.nr}${meins ? ", im Besitz" : ""}`} onClick={() => s.umschalten(k.id)}>
+              {bild ? <img src={bild} alt="" loading="lazy" /> : <span className="ohne-bild">Kein Bild</span>}
+              {meins && <span className="haken" aria-hidden>✓</span>}
+            </button>
+            <div className="karte-zeile">
+              <span className="karte-name">{k.name} <small>{k.nr}</small></span>
+              {herz(k) && <button type="button" className="herz" aria-pressed={gewuenscht}
+                aria-label={`${k.name} ${k.nr} ${gewuenscht ? "von der Wunschliste nehmen" : "auf die Wunschliste"}`}
+                onClick={() => s.umschaltenWunsch(k.id)}>{gewuenscht ? "♥" : "♡"}</button>}
+              <button type="button" className="lupe" aria-label={`${k.name} groß ansehen`} onClick={() => oeffnen(k, karten)}>🔍</button>
+            </div>
+            <span className="karte-preis leise">{meins ? (p === undefined ? "Preis unbekannt" : "~" + euro(p)) : "fehlt" + (p === undefined ? "" : " · ~" + euro(p))}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function Illudex({ s, oeffnen }: AnsichtProps) {
+  usePreisStand();
+  const [ort, setzeOrt] = useOrt();
   const [eintraege, setEintraege] = useState<IlludexEintrag[] | null>(null);
   const [fehler, setFehler] = useState(false);
   const [versuch, setVersuch] = useState(0);
   const [text, setText] = useState("");
   const [filter, setFilter] = useState<(typeof FILTER)[number]>("Alle");
-  const [dex, setDex] = useState<number | null>(null);
-  const [generation, setGeneration] = useState(0); // 0 = alle
+  const [basis, setBasis] = useState(() => localStorage.getItem(BASIS_KEY) === "1");
+  const [alle, setAlle] = useState<Karte[] | null>(null);
+  const [panel, setPanel] = useState<"alle" | "budget" | null>(null);
+  const [budgetText, setBudgetText] = useState(() => localStorage.getItem(BUDGET_KEY) ?? "");
+  const [abgewaehlt, setAbgewaehlt] = useState(new Set<number>());
+  const generation = Number(ort.gen) || 0;
+  const dex = Number(ort.dex) || null;
 
   useEffect(() => {
     setFehler(false);
     ladeJson<IlludexEintrag[]>("illudex.json").then(setEintraege, () => setFehler(true));
   }, [versuch]);
+  // Normale Karten erst laden, wenn der Schalter an ist (suche.json ist groß)
+  useEffect(() => { if (basis && !alle) ladeAlle().then(setAlle, () => s.setFehler("Normale Karten konnten nicht geladen werden")); }, [basis, alle, s]);
+  // Zurück aus einem Pokémon: dort weiter, wo es in der Liste steht
+  const [zuletzt, setZuletzt] = useState<number | null>(null);
+  useEffect(() => {
+    if (dex) { setZuletzt(dex); document.documentElement.scrollTop = 0; }
+    else if (zuletzt) document.querySelector(`[data-dex="${zuletzt}"]`)?.scrollIntoView?.({ block: "center" });
+  }, [dex]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const eigene = useMemo(() => new Set((eintraege ?? []).filter(e => e.karten.some(k => s.hat(k.id))).map(e => e.dex)), [eintraege, s]);
-  const inGen = useMemo(() => (eintraege ?? []).filter(e => !generation || gen(e.dex) === generation), [eintraege, generation]);
-  const sichtbar = useMemo(() => {
-    const q = suchtext(text);
-    return inGen.filter(e =>
-      (!q || suchtext(e.name).includes(q) || String(e.dex) === q.replace(/^#/, ""))
-      && (filter === "Alle" || (filter === "Eigene") === eigene.has(e.dex)));
-  }, [inGen, text, filter, eigene]);
+  const zeilen = useMemo(() => (eintraege ?? []).map(e => {
+    const eigene = e.karten.filter(k => s.hat(k.id));
+    const ab = eigene.length ? undefined : guenstigste(e.karten);
+    return { e, eigene, ab, titel: [...eigene].sort((a, b) => preisOder(b, -1) - preisOder(a, -1))[0] };
+  }), [eintraege, s]);
+  // Eigene normale Karten je Pokémon (nicht schon als Vollbild im Illudex), wertvollste vorn
+  const normale = useMemo(() => {
+    const m = new Map<number, Karte[]>();
+    if (!basis || !alle || !eintraege) return m;
+    const vollbild = new Set(eintraege.flatMap(e => e.karten.map(k => k.id)));
+    for (const k of alle) if (k.dex && !vollbild.has(k.id) && s.hat(k.id))
+      for (const d of k.dex) m.set(d, [...(m.get(d) ?? []), k]);
+    for (const l of m.values()) l.sort((a, b) => preisOder(b, -1) - preisOder(a, -1));
+    return m;
+  }, [basis, alle, eintraege, s]);
 
   if (fehler) return <p className="fehler">Illudex konnte nicht geladen werden. <button onClick={() => setVersuch(v => v + 1)}>Nochmal</button></p>;
   if (!eintraege) return <p className="leise">Illudex lädt …</p>;
 
-  const gewaehlt = dex === null ? null : eintraege.find(e => e.dex === dex);
+  const gewaehlt = dex === null ? undefined : eintraege.find(e => e.dex === dex);
   if (gewaehlt) {
     const n = gewaehlt.karten.filter(k => s.hat(k.id)).length;
+    // eigene zuerst (wertvollste vorn), dann fehlende günstigste zuerst, ohne Preis ans Ende
+    const karten = [...gewaehlt.karten].sort((a, b) => Number(s.hat(b.id)) - Number(s.hat(a.id))
+      || (s.hat(a.id) ? preisOder(b, -1) - preisOder(a, -1) : preisOder(a, Infinity) - preisOder(b, Infinity)));
+    const summe = (l: Karte[]) => l.reduce((x, k) => x + (preis(k) ?? 0) * Math.max(1, s.anzahl(k.id)), 0);
+    const fehlt = karten.filter(k => !s.hat(k.id));
     return (
       <section>
         <div className="illu-kopf">
-          <button type="button" onClick={() => setDex(null)}>← Illudex</button>
-          <h2>#{gewaehlt.dex} {gewaehlt.name}</h2>
+          <button type="button" onClick={() => setzeOrt({ dex: null })}>← Zurück zum Illudex</button>
+          <h2>{dexText(gewaehlt.dex)} {gewaehlt.name}</h2>
           <span className="leise">{n}/{gewaehlt.karten.length} Vollbilder</span>
+          <button type="button" onClick={() => setzeOrt({ r: "katalog", m: "pokedex", dex: String(gewaehlt.dex), reihe: null })}>Im Katalog zeigen</button>
         </div>
-        <KartenRaster karten={gewaehlt.karten} besitz={s.hat} umschalten={s.umschalten} oeffnen={oeffnen} standard={{ art: "datum", auf: false }} />
+        <p className="leise">Wert ~{euro(summe(karten.filter(k => s.hat(k.id))))}
+          {fehlt.some(k => preis(k) !== undefined) && ` · fehlt noch ~${euro(fehlt.reduce((x, k) => x + (preis(k) ?? 0), 0))}`}</p>
+        <Kacheln karten={karten} s={s} oeffnen={oeffnen} gross herz={k => !s.hat(k.id)} />
       </section>
     );
   }
+
+  const inGeneration = zeilen.filter(z => inGen(z.e.dex, generation));
+  const q = suchtext(text);
+  const sichtbar = inGeneration.filter(({ e, eigene }) =>
+    (!q || suchtext(e.name).includes(q) || String(e.dex) === q.replace(/^#0*/, ""))
+    && (filter === "Alle" || (filter === "Eigene") === eigene.length > 0));
+  const besitz = inGeneration.filter(z => z.eigene.length);
+  const eigeneKarten = new Map(besitz.flatMap(z => z.eigene).map(k => [k.id, k]));
+  const wert = [...eigeneKarten.values()].reduce((x, k) => x + (preis(k) ?? 0) * Math.max(1, s.anzahl(k.id)), 0);
+  const fehlend = inGeneration.filter(z => !z.eigene.length);
+  const mitPreis = fehlend.filter(z => z.ab);
+  const wunschIds = [...new Set(mitPreis.map(z => z.ab!.id))];
+  const kandidaten = [...mitPreis].sort((a, b) => preis(a.ab!)! - preis(b.ab!)! || a.e.dex - b.e.dex);
+  const budget = centAus(budgetText);
+  // Günstigste zuerst, solange das Budget reicht (zu teure überspringen, wie Bisasaldo); Haken lassen sich abwählen
+  let rest = budget ?? 0;
+  const auswahl = budget === null ? [] : kandidaten.filter(z => {
+    if (preis(z.ab!)! > rest) return false;
+    rest -= preis(z.ab!)!;
+    return !abgewaehlt.has(z.e.dex);
+  });
+  const auswahlSumme = auswahl.reduce((x, z) => x + preis(z.ab!)!, 0);
+  const wuenschen = (ids: string[]) => { for (const id of ids) if (!s.wunsch(id)) s.setze(["wunsch", kartenSchluessel(id)], true); setPanel(null); };
+  const genText = (i: number) => {
+    const g = zeilen.filter(z => inGen(z.e.dex, i));
+    return ` · ${g.filter(z => z.eigene.length).length}/${g.length}`;
+  };
 
   return (
     <section>
@@ -58,22 +160,75 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
         <div role="group" aria-label="Filter">
           {FILTER.map(f => <button key={f} type="button" aria-pressed={f === filter} onClick={() => setFilter(f)}>{f}</button>)}
         </div>
-        <select aria-label="Generation" value={generation} onChange={e => setGeneration(Number(e.target.value))}>
-          <option value={0}>Alle Gens</option>
-          {GEN_ENDE.map((_, i) => <option key={i} value={i + 1}>Gen {i + 1}</option>)}
+        <select aria-label="Generation" value={generation} onChange={e => setzeOrt({ gen: e.target.value === "0" ? null : e.target.value })}>
+          <option value={0}>Alle{genText(0)}</option>
+          {GENERATIONEN.map(([von, bis], i) => <option key={i} value={i + 1}>Gen {i + 1} ({von}–{bis}){genText(i + 1)}</option>)}
         </select>
-        <span className="leise">{inGen.filter(e => eigene.has(e.dex)).length} / {inGen.length} Pokémon</span>
+        <label><input type="checkbox" checked={basis}
+          onChange={e => { setBasis(e.target.checked); localStorage.setItem(BASIS_KEY, e.target.checked ? "1" : "0"); }} /> Ohne Vollbild-Karte: normale Karten zeigen</label>
       </div>
+      <p className="illu-werte">{besitz.length}/{inGeneration.length} Pokémon · {kartenText(eigeneKarten.size)} · Wert ~{euro(wert)}</p>
+      <div className="illu-aktionen">
+        <span className="leise">Fehlen {fehlend.length} · günstigst zusammen ~{euro(mitPreis.reduce((x, z) => x + preis(z.ab!)!, 0))}
+          {fehlend.length > mitPreis.length && ` · ${fehlend.length - mitPreis.length} ohne Preis`}</span>
+        {wunschIds.length > 0 && <button type="button" onClick={() => setPanel(p => (p === "alle" ? null : "alle"))}>
+          Alle fehlenden{generation ? " dieser Generation" : ""} wünschen ({wunschIds.length})</button>}
+        <button type="button" disabled={!kandidaten.length} onClick={() => { setAbgewaehlt(new Set()); setPanel(p => (p === "budget" ? null : "budget")); }}>
+          Mit Budget vervollständigen</button>
+      </div>
+      {panel === "alle" && (
+        <div className="illu-panel" role="group" aria-label="Fehlende Karten wünschen?">
+          <p>{kartenText(wunschIds.length)} für fehlende Pokémon {generation ? "aus Generation " + generation : "aller Generationen"} auf
+            die Wunschliste setzen? Bestehende Wünsche bleiben erhalten.</p>
+          <div className="zeile"><button type="button" onClick={() => setPanel(null)}>Abbrechen</button>
+            <button type="button" onClick={() => wuenschen(wunschIds)}>Auf die Wunschliste</button></div>
+        </div>
+      )}
+      {panel === "budget" && (
+        <div className="illu-panel" role="group" aria-label="Mit Budget vervollständigen">
+          <label>Budget in € <input type="text" inputMode="decimal" autoComplete="off" value={budgetText} aria-invalid={budget === null}
+            onChange={e => { setBudgetText(e.target.value); setAbgewaehlt(new Set()); localStorage.setItem(BUDGET_KEY, e.target.value); }} /></label>
+          {budget === null ? <p className="negativ">Bitte ein gültiges Budget ab 0 € eingeben.</p>
+            : <p aria-live="polite">{auswahl.length} Pokémon für {euro(auswahlSumme)} (Budget {euro(budget)})</p>}
+          <div className="illu-budget-liste" role="group" aria-label="Fehlende Pokémon, günstigste zuerst">
+            {kandidaten.map(z => {
+              const an = auswahl.includes(z);
+              const moeglich = an || abgewaehlt.has(z.e.dex);
+              return (
+                <label key={z.e.dex} className={an ? "" : "aus"}>
+                  <input type="checkbox" checked={an} disabled={!moeglich}
+                    onChange={() => setAbgewaehlt(a => { const n = new Set(a); if (n.has(z.e.dex)) n.delete(z.e.dex); else n.add(z.e.dex); return n; })} />
+                  <span>{dexText(z.e.dex)} {z.e.name}{s.wunsch(z.ab!.id) && " ♥"}</span>
+                  <span className="illu-budget-preis">{euro(preis(z.ab!))}</span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="zeile"><button type="button" onClick={() => setPanel(null)}>Abbrechen</button>
+            <button type="button" disabled={!auswahl.length} onClick={() => wuenschen([...new Set(auswahl.map(z => z.ab!.id))])}>
+              Auf die Wunschliste ({auswahl.length})</button></div>
+        </div>
+      )}
       <ul className="illu-raster">
-        {sichtbar.map(e => {
-          const titel = e.karten.find(k => s.hat(k.id)) ?? e.karten[0];
-          const bild = titel && bildKlein(titel);
+        {sichtbar.map(({ e, eigene, ab, titel }) => {
+          const normal = eigene.length ? undefined : normale.get(e.dex)?.[0];
+          const bildKarte = titel ?? normal ?? e.karten[0];
+          const bild = bildKarte && bildKlein(bildKarte);
+          const zusatz = normale.get(e.dex)?.length ?? 0;
+          const preisZeile = eigene.length ? "" : ab ? (normal ? "Vollbild ab ~" : "fehlt · ab ~") + euro(preis(ab)) : normal ? "" : "fehlt";
           return (
-            <li key={e.dex} className={"illu-feld" + (eigene.has(e.dex) ? " besitz" : "")}>
-              <button type="button" onClick={() => setDex(e.dex)} aria-label={`#${e.dex} ${e.name}${eigene.has(e.dex) ? ", im Besitz" : ""}`}>
+            <li key={e.dex} data-dex={e.dex} className={"illu-feld" + (eigene.length ? " besitz" : normal ? " normal" : "")}>
+              <button type="button" onClick={() => setzeOrt({ dex: String(e.dex) })}
+                      aria-label={`#${e.dex} ${e.name}${eigene.length ? ", im Besitz" : normal ? ", normale Karte vorhanden" : ""}`}>
                 {bild ? <img src={bild} alt="" loading="lazy" /> : <span className="ohne-bild">{e.name}</span>}
-                <span className="illu-name"><small>#{e.dex}</small> {e.name}</span>
+                <span className="illu-name"><small>{dexText(e.dex)}</small> {e.name}</span>
+                <small className="illu-info">{eigene.length}/{e.karten.length}{zusatz ? ` · ${kartenText(eigene.length + zusatz)}` : ""}</small>
+                {normal && <small className="normale-karte">{normal.bild?.includes("/en/") ? "nur auf Englisch" : "normale Karte"}</small>}
+                {preisZeile && <small className="illu-info">{preisZeile}</small>}
               </button>
+              {ab && <button type="button" className="illu-herz" aria-pressed={s.wunsch(ab.id)}
+                aria-label={`Günstigste Karte (~${euro(preis(ab))}) auf die Wunschliste`} title={`Günstigste Karte (~${euro(preis(ab))}) auf die Wunschliste`}
+                onClick={() => s.umschaltenWunsch(ab.id)}>{s.wunsch(ab.id) ? "♥" : "♡"}</button>}
             </li>
           );
         })}

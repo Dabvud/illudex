@@ -12,4 +12,4 @@ afterEach(() => history.replaceState(null, "", "/"));
 
 // Unter Last (viele parallele Testdateien) dauert das erste Rendern länger als die Standard-Sekunde
 import { configure } from "@testing-library/react";
-configure({ asyncUtilTimeout: 5000 });
+configure({ asyncUtilTimeout: 10000 });

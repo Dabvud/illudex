@@ -19,7 +19,7 @@ function index(alle: Karte[]) {
 }
 
 /** Jedes Wort muss passen: im Kartennamen, als Set-Kürzel („CRZ“) oder als Nummer („199“). Neueste Sets zuerst. */
-export function sucheKarten(alle: Karte[], sets: SetInfo[], frage: string): { treffer: Karte[]; mehr: boolean } {
+export function sucheKarten(alle: Karte[], sets: SetInfo[], frage: string, passt?: (k: Karte) => boolean): { treffer: Karte[]; mehr: boolean } {
   const q = suchtext(frage.trim());
   if (q.length < 2) return { treffer: [], mehr: false };
   const woerter = q.split(/\s+/);
@@ -28,7 +28,7 @@ export function sucheKarten(alle: Karte[], sets: SetInfo[], frage: string): { tr
   const nummern = woerter.map(nummer);
   const n = index(alle);
   const treffer = alle.filter((k, i) => woerter.every((w, j) =>
-    n[i].name.includes(w) || kuerzel.get(k.set) === w || n[i].nr === nummern[j]));
+    n[i].name.includes(w) || kuerzel.get(k.set) === w || n[i].nr === nummern[j]) && (!passt || passt(k)));
   const datum = (k: Karte) => set.get(k.set)?.erschienen ?? "";
   treffer.sort((a, b) => datum(b).localeCompare(datum(a)) || a.set.localeCompare(b.set)
     || a.nr.localeCompare(b.nr, "de", { numeric: true }));

@@ -4,12 +4,16 @@ import { App } from "../src/App";
 import { leerePuffer } from "../src/daten/laden";
 import { speicherImSpeicher } from "../src/sammlung/speicher";
 
-const karte = (id: string, name: string) => ({ id, nr: id.split("-")[1], name, bild: `https://assets.tcgdex.net/de/x/${id}`, set: id.split("-")[0] });
+const karte = (id: string, name: string, cent?: number, extra = {}) =>
+  ({ id, nr: id.split("-")[1], name, bild: `https://assets.tcgdex.net/de/x/${id}`, set: id.split("-")[0], cent, ...extra });
 const ILLUDEX = [
-  { dex: 6, name: "Glurak", karten: [karte("sv03-223", "Glurak-ex"), karte("sv06.5-090", "Glurak")] },
-  { dex: 25, name: "Pikachu", karten: [karte("sv08-238", "Pikachu-ex")] },
+  { dex: 6, name: "Glurak", karten: [karte("sv03-223", "Glurak-ex", 5000), karte("sv06.5-090", "Glurak", 1200), karte("sv01-200", "Glurak", 800)] },
+  { dex: 25, name: "Pikachu", karten: [karte("sv08-238", "Pikachu-ex", 300)] },
 ];
+const ALLE = [...ILLUDEX.flatMap(e => e.karten),
+  { id: "base1-58", nr: "58", name: "Pikachu", bild: "https://assets.tcgdex.net/en/base/base1/58", set: "base1", dex: [25] }];
 let abrufe: string[];
+const euroText = (t: string) => t.replace(/ /g, " ");
 
 beforeEach(() => {
   leerePuffer();
@@ -18,19 +22,20 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     abrufe.push(url);
     if (url.endsWith("illudex.json")) return new Response(JSON.stringify(ILLUDEX));
+    if (url.endsWith("suche.json")) return new Response(JSON.stringify(ALLE));
     return new Response("[]");
   }));
 });
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 
-test("grün nur bei Besitz, Zähler, keine Set-Datei beim Start", async () => {
+test("grün nur bei Besitz, Stand mit Karten und Wert, keine Set-Datei beim Start", async () => {
   const sp = speicherImSpeicher();
   await sp.setzeBesitz("max", "sv06.5-090", true);
   render(<App speicherFabrik={async () => sp} />);
   const glurak = await screen.findByRole("button", { name: "#6 Glurak, im Besitz" });
   expect(glurak.closest("li")).toHaveClass("besitz");
   expect(screen.getByRole("button", { name: "#25 Pikachu" }).closest("li")).not.toHaveClass("besitz");
-  expect(screen.getByText("1 / 2 Pokémon")).toBeInTheDocument();
+  expect(euroText(screen.getByText(/Pokémon ·/).textContent!)).toBe("1/2 Pokémon · 1 Karte · Wert ~12,00 €");
   expect(abrufe.some(u => u.includes("/set/") || u.includes("suche.json"))).toBe(false);
 });
 
@@ -45,14 +50,27 @@ test("Suche nach Name und Nummer, Akzente egal", async () => {
   expect(screen.getByRole("button", { name: "#25 Pikachu" })).toBeInTheDocument();
 });
 
-test("Pokémon öffnen und Karte abhaken macht es grün", async () => {
+test("Pokémon öffnen: eigene zuerst, dann fehlende günstigste; Abhaken; Zurück per Browser", async () => {
+  const sp = speicherImSpeicher();
+  await sp.setzeBesitz("max", "sv01-200", true);
+  render(<App speicherFabrik={async () => sp} />);
+  await userEvent.click(await screen.findByRole("button", { name: "#6 Glurak, im Besitz" }));
+  expect(location.search).toContain("dex=6");
+  expect(screen.getByText("1/3 Vollbilder")).toBeInTheDocument();
+  const knoepfe = screen.getAllByRole("button", { name: /^Glurak(-ex)? \d+(, im Besitz)?$/ }).map(b => b.getAttribute("aria-label"));
+  expect(knoepfe).toEqual(["Glurak 200, im Besitz", "Glurak 090", "Glurak-ex 223"]);
+  await userEvent.click(screen.getByRole("button", { name: "Glurak-ex 223" }));
+  await waitFor(() => expect(screen.getByText("2/3 Vollbilder")).toBeInTheDocument());
+  history.back();
+  expect(await screen.findByRole("button", { name: "#6 Glurak, im Besitz" })).toBeInTheDocument();
+});
+
+test("Im Katalog zeigen springt in den Pokédex", async () => {
   render(<App speicherFabrik={async () => speicherImSpeicher()} />);
   await userEvent.click(await screen.findByRole("button", { name: "#25 Pikachu" }));
-  expect(screen.getByText("0/1 Vollbilder")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Pikachu-ex 238" }));
-  await waitFor(() => expect(screen.getByText("1/1 Vollbilder")).toBeInTheDocument());
-  await userEvent.click(screen.getByRole("button", { name: "← Illudex" }));
-  expect(within(screen.getByRole("button", { name: "#25 Pikachu, im Besitz" })).getByText("Pikachu")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Im Katalog zeigen" }));
+  const p = new URLSearchParams(location.search);
+  expect([p.get("r"), p.get("m"), p.get("dex")]).toEqual(["katalog", "pokedex", "25"]);
 });
 
 test("Firebase nicht erreichbar: Meldung, Karten trotzdem da", async () => {
@@ -61,16 +79,68 @@ test("Firebase nicht erreichbar: Meldung, Karten trotzdem da", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Speichern gerade nicht möglich");
 });
 
-test("Filter nach Generation, Zähler je Gen", async () => {
+test("Generation in der Adresse, Stand je Gen im Auswahlfeld", async () => {
   const sp = speicherImSpeicher();
   await sp.setzeBesitz("max", "sv03-223", true);
   render(<App speicherFabrik={async () => sp} />);
   const auswahl = await screen.findByRole("combobox", { name: "Generation" });
-  await userEvent.selectOptions(auswahl, "1");
-  expect(screen.getByText("1 / 2 Pokémon")).toBeInTheDocument(); // Glurak und Pikachu sind beide Gen 1
+  expect(screen.getByRole("option", { name: "Gen 1 (1–151) · 1/2" })).toBeInTheDocument();
   await userEvent.selectOptions(auswahl, "2");
-  expect(screen.getByText("0 / 0 Pokémon")).toBeInTheDocument();
+  expect(location.search).toContain("gen=2");
+  expect(screen.getByText(/^0\/0 Pokémon/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Glurak/ })).toBeNull();
+});
+
+test("♡ wünscht die günstigste Karte, „ab ~€“ auf der Kachel", async () => {
+  const sp = speicherImSpeicher();
+  render(<App speicherFabrik={async () => sp} />);
+  const herz = await screen.findByRole("button", { name: /Günstigste Karte \(~8,00.€\)/ });
+  expect(euroText(within(screen.getByRole("button", { name: "#6 Glurak" })).getByText(/fehlt/).textContent!)).toBe("fehlt · ab ~8,00 €");
+  await userEvent.click(herz);
+  await waitFor(() => expect(herz).toHaveAttribute("aria-pressed", "true"));
+  let wunsch: Record<string, true> = {};
+  sp.beobachte("max", s => { wunsch = s.wunsch; }, () => {});
+  expect(Object.keys(wunsch)).toEqual(["sv01-200"]);
+});
+
+test("Alle fehlenden wünschen mit Rückfrage", async () => {
+  const sp = speicherImSpeicher();
+  render(<App speicherFabrik={async () => sp} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Alle fehlenden wünschen (2)" }));
+  expect(screen.getByText(/2 Karten für fehlende Pokémon aller Generationen/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Auf die Wunschliste" }));
+  let wunsch: Record<string, true> = {};
+  sp.beobachte("max", s => { wunsch = s.wunsch; }, () => {});
+  expect(Object.keys(wunsch).sort()).toEqual(["sv01-200", "sv08-238"]);
+});
+
+test("Mit Budget vervollständigen: günstigste zuerst bis zum Budget", async () => {
+  const sp = speicherImSpeicher();
+  render(<App speicherFabrik={async () => sp} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Mit Budget vervollständigen" }));
+  const feld = screen.getByRole("textbox", { name: "Budget in €" });
+  await userEvent.type(feld, "5");
+  expect(euroText(screen.getByText(/Pokémon für/).textContent!)).toBe("1 Pokémon für 3,00 € (Budget 5,00 €)");
+  await userEvent.clear(feld);
+  await userEvent.type(feld, "abc");
+  expect(screen.getByText("Bitte ein gültiges Budget ab 0 € eingeben.")).toBeInTheDocument();
+  await userEvent.clear(feld);
+  await userEvent.type(feld, "11,5");
+  await userEvent.click(screen.getByRole("button", { name: "Auf die Wunschliste (2)" }));
+  let wunsch: Record<string, true> = {};
+  sp.beobachte("max", s => { wunsch = s.wunsch; }, () => {});
+  expect(Object.keys(wunsch).sort()).toEqual(["sv01-200", "sv08-238"]);
+});
+
+test("Schalter: normale Karte bzw. nur auf Englisch, wenn kein Vollbild", async () => {
+  const sp = speicherImSpeicher();
+  await sp.setzeBesitz("max", "base1-58", true);
+  render(<App speicherFabrik={async () => sp} />);
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Ohne Vollbild-Karte: normale Karten zeigen" }));
+  const pikachu = await screen.findByRole("button", { name: "#25 Pikachu, normale Karte vorhanden" });
+  expect(within(pikachu).getByText("nur auf Englisch")).toBeInTheDocument();
+  expect(euroText(within(pikachu).getByText(/Vollbild ab/).textContent!)).toBe("Vollbild ab ~3,00 €");
+  expect(localStorage.getItem("illudex.basis")).toBe("1");
 });
 
 test("Gen-Grenzen", async () => {

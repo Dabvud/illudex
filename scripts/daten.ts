@@ -4,6 +4,7 @@ import { illudexReihenfolge, zuordnung } from "../src/daten/namen.ts";
 import namen from "../src/daten/pokemon_namen.json" with { type: "json" };
 import { ultraVollbild, type GqlKarte } from "../src/daten/vollbild.ts";
 import { baueThemen, baueTrainer } from "./katalog.ts";
+import { baueReihen } from "./pokeapi.ts";
 import type { IlludexEintrag, Karte, SetInfo } from "../src/typen.ts";
 
 const seltenheiten = [
@@ -63,6 +64,7 @@ async function seltenheit(name: string) {
   }
 }
 
+const reihen = await baueReihen(); // PokeAPI-Fehler bricht ab, bevor etwas geschrieben wird
 const liste = await abruf<{ id: string }[]>("de/sets");
 // deutsches Logo bevorzugt, sonst englisches (wie Bisasaldo)
 const enListe = await abruf<{ id: string; logo?: string }[]>("en/sets");
@@ -163,3 +165,4 @@ await speichern("illudex", illudex);
 await speichern("suche", suche);
 await speichern("themen", baueThemen(suche));
 await speichern("trainer", baueTrainer(suche));
+await speichern("reihen", reihen);

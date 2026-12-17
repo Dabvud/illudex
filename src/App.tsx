@@ -18,7 +18,8 @@ const NAME_KEY = "illudex.name";
 export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: () => Promise<Speicher> }) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "");
   const [ort] = useOrt();
-  const reiter: Reiter = REITER.find(r => r.toLowerCase() === ort.r) ?? "Illudex";
+  // Direktlink ?karte=<id> ohne Reiter öffnet den Katalog
+  const reiter: Reiter = REITER.find(r => r.toLowerCase() === ort.r) ?? (ort.karte ? "Katalog" : "Illudex");
   // Neuer Reiter beginnt leer; Ansichten legen ihre eigenen Schlüssel dazu
   const setReiter = (r: Reiter) => { history.pushState(null, "", location.pathname + "?r=" + r.toLowerCase()); dispatchEvent(new Event("illudex-ort")); };
   const [speicher, setSpeicher] = useState<Speicher | null>(null);
@@ -55,7 +56,7 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
           : reiter === "Sammlung" ? <MeineSammlung {...props} />
           : <Binder {...props} />}
       </main>
-      {dialog && <KartenDialog karte={dialog.karte} liste={dialog.liste} schliessen={() => setDialog(null)} />}
+      {dialog && <KartenDialog karte={dialog.karte} liste={dialog.liste} schliessen={() => setDialog(null)} s={s} speicher={speicher} name={name} />}
     </div>
   );
 }

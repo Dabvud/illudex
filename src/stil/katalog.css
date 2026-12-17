@@ -1,0 +1,11 @@
+.katalog-eingabe { position: relative; min-width: 0; }
+.katalog-eingabe input { min-width: 0; }
+#suche-vorschlaege {
+  position: absolute; inset: 100% 0 auto; z-index: 4; max-height: 45dvh; overflow-y: auto;
+  background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; box-shadow: 0 6px 14px #0006;
+}
+#suche-vorschlaege [role=option] { display: flex; padding: .7em; cursor: pointer; overflow-wrap: anywhere; }
+#suche-vorschlaege small { flex: 0 0 6em; }
+#suche-vorschlaege [role=option]:hover, #suche-vorschlaege [aria-selected=true] { background: var(--rot); }
+.katalog-filter { align-items: center; }
+.katalog-filter label, .katalog-filter button { min-height: 44px; display: inline-flex; align-items: center; gap: .3em; }

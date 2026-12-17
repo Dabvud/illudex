@@ -23,9 +23,22 @@ beforeEach(() => {
   }));
 });
 
+const dialog = vi.fn();
+test("Fehlender Wert zählt Jagdkarten und bei Sets ohne Hits alle Karten", async () => {
+  dateien["suche.json"] = [
+    { ...sv06[0], cent: 600 }, { ...sv06[1], vollbild: true, cent: 200 },
+    { ...karte("sv06.5", "001", "Mew"), cent: 300 },
+  ];
+  await mitBesitz();
+  fireEvent.change(await screen.findByLabelText("Sets sortieren"), { target: { value: "wert" } });
+  const liste = await screen.findAllByRole("listitem");
+  expect(liste[0]).toHaveTextContent("Maskerade");
+  expect(liste[0]).toHaveTextContent("Fehlender Wert 2,00 €");
+  expect(liste[1]).toHaveTextContent("Fehlender Wert 3,00 €");
+});
 function Huelle({ sp }: { sp: Speicher }) {
   const s = useSammlung(sp, "max");
-  return <Sets name="max" speicher={sp} s={s} oeffnen={() => {}} />;
+  return <Sets name="max" speicher={sp} s={s} oeffnen={dialog} />;
 }
 
 async function mitBesitz(...ids: string[]) {
@@ -97,4 +110,26 @@ test("Galerie zählt beim Hauptset (wie Bisasaldo)", () => {
   const info = (id: string, teile: string[]): SetInfo => ({ id, name: id, serie: "x", erschienen: "2022", logo: null, anzahl: 1, kuerzel: null, teile });
   const zahl = zaehleJeSet([info("swsh12", ["swsh12", "swsh12tg"])], { "swsh12-001": true, "swsh12tg-TG01": true });
   expect(zahl.get("swsh12")).toBe(2);
+});
+
+test("Direktlink öffnet das Set und den Dialog, Wert zählt Secrets und teure Grundkarten", async () => {
+  history.replaceState(null, "", "/?r=katalog&karte=sv06-003");
+  dateien["sets.json"] = [{ ...sets[1], offiziell: 2 }];
+  const karten = sv06.map((k,i) => ({ ...k, cent: [500, 499, 100][i] }));
+  dateien["suche.json"] = dateien["set/sv06.json"] = karten;
+  await mitBesitz("sv06-001");
+  expect(await screen.findByText(/Set-Wert ~6 € · dir fehlt 1 Karte für ~1 €/)).toBeVisible();
+  expect(dialog).toHaveBeenCalledWith(karten[2], karten);
+  expect(location.search).toContain("set=sv06");
+});
+
+test("Meine Sets und Sortierung bleiben beim Rücksprung erhalten", async () => {
+  await mitBesitz("sv06-001");
+  fireEvent.change(await screen.findByLabelText("Sets sortieren"), { target: { value: "fortschritt" } });
+  expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("Maskerade");
+  fireEvent.click(screen.getByLabelText("Nur meine Sets"));
+  fireEvent.click(screen.getByText("Maskerade im Zwielicht"));
+  fireEvent.click(screen.getByText("← Alle Sets"));
+  expect(screen.getByText("Maskerade im Zwielicht").closest("button")).toHaveFocus();
+  expect(screen.queryByText("Nebel der Sagen")).toBeNull();
 });

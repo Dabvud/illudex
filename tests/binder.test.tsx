@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -13,9 +13,10 @@ const KARTEN: Karte[] = [
   { id: "sv01-002", nr: "002", name: "Pokémon-Fänger", bild: null, set: "sv01" },
 ];
 
-async function starte(sp: Speicher) {
+async function starte(sp: Speicher, bereich = "Meine Seiten") {
   render(<App speicherFabrik={async () => sp} />);
   await userEvent.click(await screen.findByRole("button", { name: "Binder" }));
+  await userEvent.click(await screen.findByRole("button", { name: bereich }));
 }
 
 beforeEach(() => {
@@ -27,6 +28,84 @@ beforeEach(() => {
 });
 
 describe("Binder", () => {
+  it("blättert ab 900 px zwei Seiten per Wisch und behält die Darstellung", async () => {
+    const sp = speicherImSpeicher();
+    const karten = Array.from({ length: 19 }, (_, i) => ({ ...KARTEN[1], nr: String(i + 1), id: "base1-" + (i + 1) }));
+    for (const k of karten) await sp.setzeBesitz("max", k.id, true);
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 900px)", addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal("PointerEvent", MouseEvent);
+    vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(url.endsWith("suche.json") ? karten : [])));
+    try {
+      await starte(sp, "Meine Karten");
+      expect(await screen.findByText("Seite 1/3 · 2/3")).toBeInTheDocument();
+      const seite = screen.getByRole("list", { name: "Seite 2" });
+      expect(within(seite).getAllByRole("button")).toHaveLength(9);
+      fireEvent.pointerDown(seite, { clientX: 120 });
+      fireEvent.pointerUp(seite, { clientX: 20 });
+      expect(screen.getByText("Seite 3/3")).toBeInTheDocument();
+      expect(location.search).toContain("bs=3");
+      await userEvent.click(screen.getByText("Raster"));
+      await userEvent.click(screen.getByLabelText("Preise zeigen"));
+      await userEvent.click(screen.getByText("Meine Seiten"));
+      await userEvent.click(screen.getByText("Meine Karten"));
+      expect(await screen.findByText("Raster")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByLabelText("Preise zeigen")).not.toBeChecked();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("trennt Kartenarten, blättert und zeigt beim Pokémon auch ausgeblendeten Bulk", async () => {
+    const sp = speicherImSpeicher();
+    const karten = [
+      { ...KARTEN[0], cent: 150, dex: [6] }, { ...KARTEN[1], cent: 50, dex: [6] },
+      { ...KARTEN[2], cent: 10, vollbild: true, dex: [1] }, { ...KARTEN[3], cent: 200 },
+    ];
+    vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(url.endsWith("suche.json") ? karten : [])));
+    await sp.setze("max", ["besitz", "sv03,5-006"], 2);
+    for (const k of karten.slice(1, 3)) await sp.setzeBesitz("max", k.id, true);
+    await starte(sp, "Meine Karten");
+    expect(await screen.findByText("2×")).toBeInTheDocument();
+    expect(screen.getByText(/3 Karten .*4 Exemplare/)).toHaveTextContent("3,60");
+    await userEvent.selectOptions(screen.getByLabelText("Sortierung"), "Kartenart");
+    expect(screen.getByText("Seite 1/2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(screen.getByText("Seite 2/2")).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getByText("Seite 1/2")).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText(/Bulk zeigen/));
+    expect(screen.getByText(/1 Bulk ausgeblendet/)).toHaveTextContent("3,10");
+    await userEvent.click(screen.getByLabelText("Fehlende zeigen"));
+    expect(screen.getByText(/fehlt noch/)).toHaveTextContent("2,00");
+    await userEvent.type(screen.getByLabelText("Pokémon"), "glur");
+    await userEvent.click(screen.getByText("#6 Glurak"));
+    expect(screen.getByText(/2 Karten .*3 Exemplare/)).toHaveTextContent("3,50");
+    await userEvent.click(screen.getByText("Mega"));
+    expect(screen.getByText(/Hier sind noch keine Karten/)).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Alle"));
+    await userEvent.click(screen.getByText("Raster"));
+    expect(screen.getByText("Glurak 4")).toBeInTheDocument();
+  });
+
+  it("verwaltet Listen unabhängig vom Besitz und löscht erst nach dem zweiten Tipp", async () => {
+    const sp = speicherImSpeicher();
+    const schreiben = vi.spyOn(sp, "setze");
+    await starte(sp, "Listen");
+    await userEvent.type(screen.getByLabelText("Name"), "Tausch");
+    await userEvent.click(screen.getByText("Anlegen"));
+    const id = new URLSearchParams(location.search).get("liste");
+    await userEvent.type(await screen.findByLabelText("Karte hinzufügen"), "glur");
+    await userEvent.click(within(screen.getByRole("list", { name: "Treffer" })).getByText(/sv03.5/));
+    expect(schreiben).toHaveBeenLastCalledWith("max", ["listen", id, "karten", "sv03,5-006"], true);
+    await userEvent.click(screen.getByText("Entfernen"));
+    expect(schreiben).toHaveBeenLastCalledWith("max", ["listen", id, "karten", "sv03,5-006"], null);
+    await userEvent.click(screen.getByText("Umbenennen"));
+    await userEvent.type(screen.getByLabelText("Name"), "ordner");
+    await userEvent.click(screen.getByText("Speichern"));
+    await userEvent.click(screen.getByText("Löschen"));
+    expect(screen.getByText("Tauschordner (0)")).toBeInTheDocument();
+    await userEvent.click(screen.getByText(/Nochmal tippen/));
+    expect(schreiben).toHaveBeenLastCalledWith("max", ["listen", id], null);
+  });
+
   it("legt eine Karte ins Fach und speichert eine Seite mit genau 9 Fächern", async () => {
     const sp = speicherImSpeicher();
     const speichere = vi.spyOn(sp, "speichereSeite");

@@ -1,31 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bildGross, ladeJson } from "../daten/laden";
+import { euro, preis, preis30, usePreisStand } from "../daten/preise";
+import namen from "../daten/pokemon_namen.json" with { type: "json" };
+import { useOrt } from "../ort";
+import type { Speicher } from "../sammlung/speicher";
+import type { useSammlung } from "../sammlung/useSammlung";
 import type { Karte, SetInfo } from "../typen";
-
-const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
-const preise = new Map<string, Promise<string>>();
-const keinPreis = "Kein Preis bekannt";
-
-function ladePreis(id: string) {
-  const vorhanden = preise.get(id);
-  if (vorhanden) return vorhanden;
-  const preis = fetch("https://api.tcgdex.net/v2/de/cards/" + encodeURIComponent(id))
-    .then(async antwort => {
-      if (!antwort.ok) throw new Error(antwort.statusText);
-      const markt = (await antwort.json()).pricing?.cardmarket;
-      const teile = [];
-      if (Number.isFinite(markt?.avg)) teile.push("Cardmarket Ø " + euro.format(markt.avg));
-      if (Number.isFinite(markt?.trend)) teile.push("Trend " + euro.format(markt.trend));
-      if (!teile.length && Number.isFinite(markt?.low)) teile.push("Cardmarket ab " + euro.format(markt.low));
-      return teile.join(" · ") || keinPreis;
-    })
-    .catch(() => {
-      preise.delete(id);
-      return keinPreis;
-    });
-  preise.set(id, preis);
-  return preis;
-}
+import "../stil/dialog.css";
 
 // Wie cardmarketLink in Bisasaldo: Name, Set-Kürzel und Nummer („Lavados (30C 130)“);
 // Promos mit eigenem Präfix findet Cardmarket nur über Name und Nummer („Gengar (052)“).
@@ -38,22 +19,52 @@ export function cardmarketLink(k: Karte, kuerzel: string | null | undefined) {
   return "https://www.cardmarket.com/de/Pokemon/Products/Search?sellerCountry=7&searchString=" + encodeURIComponent(suche);
 }
 
+// Wie limitlessLink in Bisasaldo: CRZ:GG + gg028 → CRZ/GG28; Promo-Präfix entfernen (SMP + SM137 → SMP/137), SWSHP/swshp → SP.
+export function limitlessLink(k: Karte, kuerzel: string | null | undefined) {
+  let kz = String(kuerzel ?? "").split(":")[0].trim().toUpperCase();
+  if (kz === "SWSHP" || (!kz && k.set === "swshp")) kz = "SP";
+  let nr = k.nr.trim();
+  if (!kz || !/\d/.test(nr)) return null;
+  const reihe = kz === "SP" ? "SWSH" : /^([A-Z]+)P$/.exec(kz)?.[1];
+  if (reihe) nr = nr.replace(new RegExp(`^${reihe}(?=\\d)`, "i"), "");
+  const normalisiert = nr.replace(/^([a-z]*)0*(\d+)/i, (_, praefix: string, zahl: string) => praefix.toUpperCase() + zahl);
+  return "https://limitlesstcg.com/cards/" + encodeURIComponent(kz) + "/" + encodeURIComponent(normalisiert);
+}
+
 // Wie ebayVerkauftLink/ebayListingsLink in Bisasaldo: Verkauftes neueste zuerst, Angebote Preis + Versand aufsteigend.
 export function ebayLinks(k: Karte) {
   const basis = "https://www.ebay.de/sch/i.html?_nkw=" + encodeURIComponent(`${k.name} ${k.nr.trim()}`.trim());
   return { verkauft: basis + "&LH_Sold=1&LH_Complete=1&LH_PrefLoc=1&_sop=13", angebote: basis + "&LH_PrefLoc=1&_sop=15" };
 }
 
-export function KartenDialog({ karte, liste, schliessen }: { karte: Karte; liste?: Karte[]; schliessen: () => void }) {
+const mitVorzeichen = (cent: number) => (cent > 0 ? "+" : "") + euro(cent);
+
+type Props = {
+  karte: Karte; liste?: Karte[]; schliessen: () => void;
+  /** Ohne s/speicher/name zeigt der Dialog nur Bild, Daten, Märkte und Sprünge. */
+  s?: ReturnType<typeof useSammlung>; speicher?: Speicher | null; name?: string;
+};
+
+export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [sets, setSets] = useState<SetInfo[]>([]);
-  const [preis, setPreis] = useState("Preis lädt …");
   const [index, setIndex] = useState(() => liste?.findIndex(k => k.id === karte.id) ?? -1);
+  const [kaputt, setKaputt] = useState<string | null>(null);
+  const [entfernenFrage, setEntfernenFrage] = useState(false);
+  const [seiteId, setSeiteId] = useState("");
+  const [meldung, setMeldung] = useState("");
+  const [ort, setzeOrt] = useOrt();
+  usePreisStand();
   const blaettern = !!liste && index >= 0;
   const k = blaettern ? liste[index] : karte;
   const bild = bildGross(k);
-  const set = sets.find(s => s.teile.includes(k.set));
+  const set = sets.find(x => x.teile.includes(k.set));
   const ebay = ebayLinks(k);
+  const limitless = limitlessLink(k, set?.kuerzel);
+  const cent = preis(k), cent30 = preis30(k);
+  const n = s?.anzahl(k.id) ?? 0;
+  const seiten = Object.entries(s?.sammlung.seiten ?? {});
+  const seite = seiten.find(([id]) => id === seiteId) ?? seiten[0];
 
   useEffect(() => {
     const element = dialog.current!;
@@ -62,13 +73,7 @@ export function KartenDialog({ karte, liste, schliessen }: { karte: Karte; liste
     ladeJson<SetInfo[]>("sets.json").then(setSets, () => setSets([]));
     return () => element.close?.();
   }, []);
-
-  useEffect(() => {
-    let aktiv = true;
-    setPreis("Preis lädt …");
-    ladePreis(k.id).then(wert => { if (aktiv) setPreis(wert); });
-    return () => { aktiv = false; };
-  }, [k.id]);
+  useEffect(() => { setEntfernenFrage(false); setMeldung(""); }, [k.id]);
 
   const letzte = (liste?.length ?? 1) - 1;
   const gehe = (schritt: number) => setIndex(i => Math.min(letzte, Math.max(0, i + schritt)));
@@ -79,7 +84,8 @@ export function KartenDialog({ karte, liste, schliessen }: { karte: Karte; liste
         event.preventDefault();
         schliessen();
       } else if (blaettern && (event.key === "ArrowLeft" || event.key === "ArrowRight")
-                 && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                 && !event.altKey && !event.ctrlKey && !event.metaKey
+                 && !(event.target as HTMLElement | null)?.closest?.("select, input")) {
         event.preventDefault();
         gehe(event.key === "ArrowLeft" ? -1 : 1);
       }
@@ -88,11 +94,38 @@ export function KartenDialog({ karte, liste, schliessen }: { karte: Karte; liste
     return () => document.removeEventListener("keydown", taste);
   });
 
+  // Sprung in eine andere Ansicht: alte Schlüssel der Adresse weg, dann Dialog zu
+  const sprung = (ziel: Record<string, string>, text: ReactNode, schluessel = String(text)) => (
+    <a key={schluessel} href={"?" + new URLSearchParams(ziel)}
+       onClick={e => {
+         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button > 0) return;
+         e.preventDefault();
+         setzeOrt({ ...Object.fromEntries(Object.keys(ort).map(x => [x, null])), ...ziel });
+         schliessen();
+       }}>{text}</a>
+  );
+  const dexe = [...new Set(k.dex ?? [])].filter(d => Number.isInteger(d) && d >= 1);
+  const pokemon = (d: number) => namen[d - 1] ?? "#" + d;
+
+  const aufSeite = () => {
+    if (!seite || !speicher || !name) return;
+    const frei = seite[1].faecher.indexOf(null);
+    if (frei < 0) return setMeldung(`„${seite[1].name}“ ist voll.`);
+    const faecher = [...seite[1].faecher];
+    faecher[frei] = k.id;
+    speicher.speichereSeite(name, seite[0], { ...seite[1], faecher })
+      .then(() => setMeldung(`Auf „${seite[1].name}“ gelegt (Fach ${frei + 1}).`), () => setMeldung("Speichern gerade nicht möglich"));
+  };
+
+  const setInhalt = <><strong>{set?.name ?? k.set}{set && <small className="leise"> {set.erschienen.slice(0, 4)}</small>}</strong>
+    <span>{[set?.kuerzel, k.nr].filter(Boolean).join(" · ")}</span></>;
+
   return (
     <dialog ref={dialog} className="dialog-karte" aria-label={k.name} onCancel={schliessen}
             onClick={e => { if (e.target === e.currentTarget) schliessen(); }}>
       <div className="dialog-inhalt">
-        {bild ? <img src={bild} alt={k.name} /> : <span className="dialog-ohne-bild">Kein Bild</span>}
+        {bild && kaputt !== bild ? <img src={bild} alt={k.name} onError={() => setKaputt(bild)} />
+          : <span className="dialog-ohne-bild">Kein Bild</span>}
         {blaettern && (
           <div className="dialog-blaettern">
             <button type="button" aria-label="Vorherige Karte" disabled={index === 0} onClick={() => gehe(-1)}>‹</button>
@@ -101,16 +134,67 @@ export function KartenDialog({ karte, liste, schliessen }: { karte: Karte; liste
           </div>
         )}
         <h2>{k.name}</h2>
-        <p>{set?.name ?? k.set}{set?.kuerzel && ` (${set.kuerzel})`} · Nr. {k.nr}</p>
-        <section className="dialog-maerkte" aria-labelledby="dialog-markt-titel">
+        <p className="dialog-set">{set ? sprung({ r: "katalog", m: "sets", set: set.id }, setInhalt, "set") : setInhalt}</p>
+        <p>{k.selten ?? "Seltenheit unbekannt"}</p>
+
+        {s && !n && (
+          <section className="dialog-gruppe" aria-labelledby="dialog-wunsch-titel">
+            <h3 id="dialog-wunsch-titel">Wunschliste</h3>
+            <button type="button" aria-pressed={s.wunsch(k.id)} onClick={() => s.umschaltenWunsch(k.id)}>
+              {s.wunsch(k.id) ? "♥ Auf der Wunschliste" : "♡ Auf Wunschliste"}</button>
+          </section>
+        )}
+
+        <section className="dialog-gruppe dialog-maerkte" aria-labelledby="dialog-markt-titel">
           <h3 id="dialog-markt-titel">Preise &amp; Märkte</h3>
-          <p role="status">{preis}</p>
+          <p>Cardmarket: {cent === undefined ? "Kein Preis verfügbar" : "~" + euro(cent)}</p>
+          {cent30 !== undefined && (
+            <p>30-Tage-Schnitt ~{euro(cent30)}{cent !== undefined && <> · <span className={cent > cent30 ? "positiv" : cent < cent30 ? "negativ" : ""}>
+              {mitVorzeichen(cent - cent30)}</span></>}</p>
+          )}
           <div className="dialog-links">
             <a href={cardmarketLink(k, set?.kuerzel)} target="_blank" rel="noopener">Auf Cardmarket suchen</a>
+            {limitless && <a href={limitless} target="_blank" rel="noopener">Auf Limitless ansehen</a>}
             <a href={ebay.verkauft} target="_blank" rel="noopener">eBay: Verkauft</a>
             <a href={ebay.angebote} target="_blank" rel="noopener">eBay: Angebote</a>
           </div>
         </section>
+
+        <section className="dialog-gruppe" aria-labelledby="dialog-sprung-titel">
+          <h3 id="dialog-sprung-titel">Springen zu</h3>
+          <div className="dialog-links">
+            {sprung({ r: "katalog", m: "sets", set: set?.id ?? k.set, karte: k.id }, "Im Katalog")}
+            {dexe.flatMap(d => [
+              sprung({ r: "katalog", m: "pokedex", dex: String(d) }, "Pokédex: " + pokemon(d)),
+              sprung({ r: "katalog", m: "pokedex", dex: String(d), reihe: "1", vollbild: "1" }, `✦ Fullarts: ${pokemon(d)}-Reihe`),
+            ])}
+          </div>
+        </section>
+
+        {s && (
+          <section className="dialog-gruppe" aria-labelledby="dialog-sammlung-titel">
+            <h3 id="dialog-sammlung-titel">Sammlung</h3>
+            {n > 0 ? <>
+              <div className="dialog-anzahl">Anzahl:
+                <button type="button" aria-label="Anzahl verringern" disabled={n <= 1} onClick={() => s.setzeAnzahl(k.id, n - 1)}>−</button>
+                <strong>{n}</strong>
+                <button type="button" aria-label="Anzahl erhöhen" disabled={n >= 99} onClick={() => s.setzeAnzahl(k.id, n + 1)}>+</button>
+              </div>
+              <button type="button" className="dialog-entfernen"
+                      onClick={() => { if (entfernenFrage) { s.setzeAnzahl(k.id, 0); setEntfernenFrage(false); } else setEntfernenFrage(true); }}>
+                {entfernenFrage ? "Wirklich aus der Sammlung entfernen?" : "🗑 Aus Sammlung entfernen"}</button>
+            </> : <button type="button" onClick={() => s.setzeAnzahl(k.id, 1)}>+ Habe ich – zur Sammlung</button>}
+            {speicher && name && seiten.length > 0 && (
+              <div className="dialog-seite">
+                <select aria-label="Binderseite" value={seite?.[0]} onChange={e => setSeiteId(e.target.value)}>
+                  {seiten.map(([id, x]) => <option key={id} value={id}>{x.name}</option>)}
+                </select>
+                <button type="button" onClick={aufSeite}>Auf Binderseite legen</button>
+              </div>
+            )}
+            <p role="status" aria-live="polite">{meldung}</p>
+          </section>
+        )}
         <button type="button" className="dialog-schliessen" onClick={schliessen}>Schließen</button>
       </div>
     </dialog>
