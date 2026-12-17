@@ -41,7 +41,7 @@ export function Sets(props: AnsichtProps) {
   if (!sets) return <p className="leise">Lädt …</p>;
 
   const q = suche.trim().toLowerCase();
-  const liste = sets.filter(s => !q || s.name.toLowerCase().includes(q) || (s.kuerzel ?? "").toLowerCase() === q);
+  const liste = sets.filter(s => !q || s.name.toLowerCase().includes(q) || (s.kuerzel ?? "").toLowerCase().startsWith(q));
 
   return (
     <div className="sets">
@@ -57,7 +57,7 @@ export function Sets(props: AnsichtProps) {
                           onClick={() => setOffen(set)}>
                     <span className="sets-logo">{set.logo ? <img src={set.logo} alt="" loading="lazy" /> : null}</span>
                     <strong className="sets-name">{set.name}</strong>
-                    <small className="leise">{[set.kuerzel, set.erschienen.slice(0, 4)].filter(Boolean).join(" · ")}</small>
+                    <small className="leise">{[set.kuerzel, set.erschienen.slice(0, 4), set.englisch && "nur Englisch"].filter(Boolean).join(" · ")}</small>
                     <span className="sets-zahl">{eigene} / {set.anzahl}</span>
                     <span className="sets-balken" aria-hidden><span style={{ width: `${Math.min(100, (eigene / (set.anzahl || 1)) * 100)}%` }} /></span>
                   </button>

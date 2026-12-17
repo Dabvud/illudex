@@ -63,14 +63,18 @@ async function seltenheit(name: string) {
 
 const liste = await abruf<{ id: string }[]>("de/sets");
 // deutsches Logo bevorzugt, sonst englisches (wie Bisasaldo)
-const enLogos = new Map((await abruf<{ id: string; logo?: string }[]>("en/sets")).filter(s => s.logo).map(s => [s.id, s.logo!]));
-const sets = await parallel(liste, async ({ id }) => {
+const enListe = await abruf<{ id: string; logo?: string }[]>("en/sets");
+const enLogos = new Map(enListe.filter(s => s.logo).map(s => [s.id, s.logo!]));
+// Sets, die es nur auf Englisch gibt (Base Set 2, Gym, POP …), stehen in Bisasaldo auch in der Liste.
+const deIds = new Set(liste.map(s => s.id));
+const nurEnglisch = enListe.filter(s => !deIds.has(s.id)).map(s => ({ id: s.id, englisch: true as const }));
+const sets = await parallel([...liste, ...nurEnglisch], async ({ id, englisch }: { id: string; englisch?: true }) => {
   if (!/^[\w-][\w.-]*$/.test(id)) throw new Error(`Ungültige Set-ID: ${id}`);
-  const set = await abruf<DeSet>(`de/sets/${id}`);
+  const set = await abruf<DeSet>(`${englisch ? "en" : "de"}/sets/${id}`);
   const info: SetInfo = {
     id, name: set.name, serie: set.serie.name, erschienen: set.releaseDate,
     logo: (set.logo ?? enLogos.get(id)) ? (set.logo ?? enLogos.get(id)) + ".webp" : null, anzahl: set.cards.length,
-    kuerzel: set.abbreviation?.official ?? null, teile: [id],
+    kuerzel: set.abbreviation?.official ?? null, teile: [id], ...(englisch && { englisch }),
   };
   const karten: Karte[] = set.cards.map(k => ({
     id: k.id, nr: k.localId, name: k.name, bild: k.image ?? null, set: id,
@@ -87,7 +91,9 @@ for (const [unter, haupt] of Object.entries(UNTERSETS)) {
   h.info.teile.push(unter);
 }
 const kacheln = sets.filter(s => !s.pocket && !(s.info.id in UNTERSETS) && s.info.anzahl > 0);
-const deutsch = new Map(suche.map(k => [k.id, k]));
+const englischeIds = new Set(nurEnglisch.map(s => s.id));
+// Illudex bleibt bei deutschen Karten
+const deutsch = new Map(suche.filter(k => !englischeIds.has(k.set)).map(k => [k.id, k]));
 
 const vollbilder = await parallel(seltenheiten, seltenheit);
 const galerieKarten = await parallel(galerien, async id => {
