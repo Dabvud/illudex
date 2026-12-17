@@ -98,6 +98,8 @@ function speichern(pfad: string, daten: unknown) {
   return writeFile(`public/daten/${pfad}.json`, JSON.stringify(daten));
 }
 
+if (sets.length < 100 || suche.length < 10000 || illudex.length < 500)
+  throw new Error(`Datenpaket verdächtig klein (${sets.length} Sets, ${suche.length} Karten, ${illudex.length} Pokémon) – nichts geschrieben`);
 await mkdir("public/daten/set", { recursive: true });
 for (const { info, karten } of sets) await speichern(`set/${info.id}`, karten);
 await speichern("sets", sets.map(s => s.info));

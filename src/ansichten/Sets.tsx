@@ -59,7 +59,7 @@ export function Sets(props: AnsichtProps) {
               const eigene = zahl.get(set.id) ?? 0;
               return (
                 <li key={set.id}>
-                  <button type="button" className={"sets-eintrag" + (eigene >= set.anzahl ? " sets-komplett" : "")}
+                  <button type="button" className={"sets-eintrag" + (set.anzahl > 0 && eigene >= set.anzahl ? " sets-komplett" : "")}
                           onClick={() => setOffen(set)}>
                     <span className="sets-logo">{set.logo ? <img src={set.logo} alt="" loading="lazy" /> : null}</span>
                     <span className="sets-text">

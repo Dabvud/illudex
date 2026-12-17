@@ -44,7 +44,9 @@ export function Binder({ name, speicher, s, oeffnen }: AnsichtProps) {
   const treffer = useMemo(() => {
     const q = suchtext(frage.trim());
     if (q.length < 2 || !alle) return [];
-    const passend = alle.filter(k => suchtext(k.name).includes(q));
+    // mehrere Wörter: „pikachu 58“ oder „glurak sv03“ grenzt gleichnamige Karten ein
+    const woerter = q.split(/\s+/);
+    const passend = alle.filter(k => { const t = suchtext(`${k.name} ${k.nr} ${k.set}`); return woerter.every(w => t.includes(w)); });
     return [...passend.filter(k => s.hat(k.id)), ...passend.filter(k => !s.hat(k.id))].slice(0, 40);
   }, [frage, alle, s]);
 
@@ -139,7 +141,7 @@ export function Binder({ name, speicher, s, oeffnen }: AnsichtProps) {
       {fach !== null && suchen && (
         <div className="binder-suche">
           <label>Karte für Fach {fach + 1} suchen
-            <input type="search" autoFocus value={frage} placeholder="Name, z. B. Glurak" onChange={e => setFrage(e.target.value)} />
+            <input type="search" autoFocus value={frage} placeholder="Name, auch mit Nummer: Pikachu 58" onChange={e => setFrage(e.target.value)} />
           </label>
           {ladeFehler && <p className="leise">Kartenliste konnte nicht geladen werden.</p>}
           {!alle && !ladeFehler && <p className="leise">Karten laden …</p>}

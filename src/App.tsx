@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Karte } from "./typen";
-import { firebaseSpeicher, type Speicher } from "./sammlung/speicher";
-import { useSammlung } from "./sammlung/useSammlung";
+import { firebaseSpeicher, speicherImSpeicher, type Speicher } from "./sammlung/speicher";
+import { FEHLER_SPEICHERN, useSammlung } from "./sammlung/useSammlung";
 import { Anmeldung } from "./ansichten/Anmeldung";
 import { Illudex } from "./ansichten/Illudex";
 import { Sets } from "./ansichten/Sets";
@@ -17,12 +17,14 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
   const [reiter, setReiter] = useState<Reiter>("Illudex");
   const [speicher, setSpeicher] = useState<Speicher | null>(null);
   const [dialog, setDialog] = useState<Karte | null>(null);
+  const [offline, setOffline] = useState(false);
   const s = useSammlung(speicher, name);
 
   useEffect(() => {
     if (!name || speicher) return;
-    speicherFabrik().then(setSpeicher, () => s.setFehler("Speichern gerade nicht möglich"));
-  }, [name, speicher, speicherFabrik, s.setFehler]);
+    // Ohne Firebase Karten trotzdem zeigen; Häkchen gelten dann nur bis zum Neuladen.
+    speicherFabrik().then(setSpeicher, () => { setSpeicher(speicherImSpeicher()); setOffline(true); });
+  }, [name, speicher, speicherFabrik]);
 
   if (!name) return <Anmeldung anmelden={n => { localStorage.setItem(NAME_KEY, n); setName(n); }} />;
 
@@ -39,7 +41,7 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
         <button type="button" className="abmelden" onClick={() => { localStorage.removeItem(NAME_KEY); setName(""); }}
                 title="Abmelden">{name} ⎋</button>
       </header>
-      {s.fehler && <p className="fehler" role="alert">{s.fehler}</p>}
+      {(s.fehler || offline) && <p className="fehler" role="alert">{s.fehler ?? FEHLER_SPEICHERN}</p>}
       <main>
         {!props ? <p className="leise">Lädt …</p>
           : reiter === "Illudex" ? <Illudex {...props} />

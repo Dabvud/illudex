@@ -28,7 +28,7 @@ export default defineConfig({
         // Daten und Kartenbilder nicht vorab laden: zu groß; zur Laufzeit puffern.
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
         runtimeCaching: [
-          { urlPattern: /\/daten\/.*\.json$/, handler: "StaleWhileRevalidate", options: { cacheName: "daten" } },
+          { urlPattern: /\/daten\/.*\.json$/, handler: "NetworkFirst", options: { cacheName: "daten", networkTimeoutSeconds: 4 } },
           { urlPattern: /^https:\/\/assets\.tcgdex\.net\//, handler: "CacheFirst",
             options: { cacheName: "bilder", expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 60 } } },
         ],

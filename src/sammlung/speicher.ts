@@ -50,20 +50,25 @@ export async function firebaseSpeicher(): Promise<Speicher> {
   ]);
   const app = getApps().length ? getApp() : initializeApp(FIREBASE_CONFIG!);
   const auth = getAuth(app);
-  const angemeldet = auth.currentUser ? Promise.resolve() : signInAnonymously(auth).then(() => undefined);
+  let anmeldung: Promise<void> | null = null;
+  const anmelden = () => {
+    if (auth.currentUser) return Promise.resolve();
+    anmeldung ??= signInAnonymously(auth).then(() => undefined, e => { anmeldung = null; throw e; });
+    return anmeldung;
+  };
   const datenbank = db.getDatabase(app);
   const pfad = (name: string, ...teile: string[]) => db.ref(datenbank, ["illudex/sammler", name, ...teile].join("/"));
   return {
     beobachte(name, cb, fehler) {
       let aus = () => {};
       let beendet = false;
-      angemeldet.then(() => {
+      anmelden().then(() => {
         if (!beendet) aus = db.onValue(pfad(name), snap => cb(normalisiere(snap.val())), fehler);
       }, fehler);
       return () => { beendet = true; aus(); };
     },
-    async setzeBesitz(name, id, ja) { await angemeldet; await db.set(pfad(name, "besitz", kartenSchluessel(id)), ja ? true : null); },
-    async speichereSeite(name, id, seite) { await angemeldet; await db.set(pfad(name, "seiten", id), seite); },
-    async loescheSeite(name, id) { await angemeldet; await db.set(pfad(name, "seiten", id), null); },
+    async setzeBesitz(name, id, ja) { await anmelden(); await db.set(pfad(name, "besitz", kartenSchluessel(id)), ja ? true : null); },
+    async speichereSeite(name, id, seite) { await anmelden(); await db.set(pfad(name, "seiten", id), seite); },
+    async loescheSeite(name, id) { await anmelden(); await db.set(pfad(name, "seiten", id), null); },
   };
 }

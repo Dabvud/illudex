@@ -54,3 +54,9 @@ test("Pokémon öffnen und Karte abhaken macht es grün", async () => {
   await userEvent.click(screen.getByRole("button", { name: "← Illudex" }));
   expect(within(screen.getByRole("button", { name: "#25 Pikachu, im Besitz" })).getByText("Pikachu")).toBeInTheDocument();
 });
+
+test("Firebase nicht erreichbar: Meldung, Karten trotzdem da", async () => {
+  render(<App speicherFabrik={() => Promise.reject(new Error("offline"))} />);
+  expect(await screen.findByRole("button", { name: "#6 Glurak" })).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("Speichern gerade nicht möglich");
+});
