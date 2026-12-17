@@ -1,0 +1,22 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import { speicherImSpeicher } from "../src/sammlung/speicher";
+
+vi.mock("../src/ansichten/Illudex", () => ({ Illudex: () => null }));
+
+it("speichert den Namen, zeigt alle Reiter und meldet wieder ab", async () => {
+  localStorage.removeItem("illudex.name");
+  const user = userEvent.setup();
+  render(<App speicherFabrik={async () => speicherImSpeicher()} />);
+  await user.type(screen.getByRole("textbox", { name: "Dein Name" }), "Mia");
+  await user.click(screen.getByRole("button", { name: "Los geht's" }));
+  expect(localStorage.getItem("illudex.name")).toBe("mia");
+  for (const name of ["Illudex", "Sets", "Binder"]) {
+    expect(screen.getByRole("button", { name })).toBeVisible();
+  }
+  await user.click(screen.getByTitle("Abmelden"));
+  expect(screen.getByRole("textbox", { name: "Dein Name" })).toBeVisible();
+  expect(localStorage.getItem("illudex.name")).toBeNull();
+});

@@ -1,0 +1,101 @@
+:root { color-scheme: dark; --rot: #b3202a; --gruen: #3fb950; --grund: #14161c; --flaeche: #1f232c; --linie: #2e3440;
+  --text: #e9ecf2; --leise: #98a1b3; font-family: system-ui, "Segoe UI", sans-serif; background: var(--grund); color: var(--text); }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; color: inherit; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: .45em .8em; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+input, select { font: inherit; color: inherit; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: .45em .6em; }
+.leise { color: var(--leise); }
+.fehler { background: #4a1d21; border: 1px solid var(--rot); padding: .5em .8em; border-radius: 8px; margin: .5em; }
+.anmeldung { max-width: 360px; margin: 12vh auto; padding: 1em; text-align: center; display: grid; gap: .8em; justify-items: center; }
+.anmeldung form { display: grid; gap: .6em; width: 100%; }
+.anmeldung label { display: grid; gap: .3em; text-align: left; }
+.app { max-width: 1200px; margin: 0 auto; padding-bottom: 3em; }
+.kopf { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: .5em .7em;
+  background: linear-gradient(var(--rot), #8f1219); border-bottom: 2px solid #5a0a0f; }
+.reiter { display: flex; gap: .3em; flex: 1; }
+.reiter button { background: transparent; border-color: transparent; }
+.reiter button[aria-current="page"] { background: rgba(0,0,0,.3); border-color: rgba(255,255,255,.3); }
+.abmelden { background: rgba(0,0,0,.25); border: none; font-size: .9em; }
+main { padding: .7em; }
+.raster { list-style: none; padding: 0; margin: 0; display: grid; gap: .6em; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+.karte { min-width: 0; }
+.karte-knopf { position: relative; display: block; width: 100%; padding: 0; aspect-ratio: 63 / 88; overflow: hidden; border: 3px solid transparent; background: var(--flaeche); }
+.karte-knopf img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.karte:not(.besitz) .karte-knopf img { filter: saturate(.55) brightness(.75); }
+.karte.besitz .karte-knopf { border-color: var(--gruen); }
+.haken { position: absolute; right: 4px; top: 4px; background: var(--gruen); color: #04230b; border-radius: 50%; width: 1.5em; height: 1.5em; display: grid; place-items: center; font-weight: 700; }
+.ohne-bild { display: grid; place-items: center; height: 100%; padding: .4em; font-size: .85em; }
+.karte-zeile { display: flex; align-items: center; justify-content: space-between; gap: .2em; font-size: .8em; margin-top: .2em; }
+.karte-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lupe { padding: .1em .3em; border: none; background: none; }
+
+/* Sets */
+.sets-suche { width: 100%; margin-bottom: .6em; }
+.sets-serie h2 { font-size: 1em; color: var(--leise); margin: 1em 0 .4em; }
+.sets-liste { list-style: none; padding: 0; margin: 0; display: grid; gap: .4em; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.sets-eintrag { width: 100%; display: grid; grid-template-columns: 72px 1fr auto; grid-template-rows: auto 4px; align-items: center; gap: .3em .6em; text-align: left; min-height: 56px; }
+.sets-logo { grid-row: 1 / 3; height: 40px; display: grid; place-items: center; }
+.sets-logo img { max-width: 100%; max-height: 40px; object-fit: contain; }
+.sets-text { display: grid; min-width: 0; }
+.sets-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sets-zahl { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sets-balken { grid-column: 2 / 4; height: 4px; background: var(--linie); border-radius: 2px; overflow: hidden; }
+.sets-balken span { display: block; height: 100%; background: var(--gruen); }
+.sets-komplett { border-color: var(--gruen); }
+.sets-kopf { display: flex; align-items: center; gap: .6em; flex-wrap: wrap; margin-bottom: .5em; }
+.sets-kopf h2 { font-size: 1.1em; margin: 0; flex: 1; min-width: 0; }
+.sets-filter { display: flex; gap: .3em; margin-bottom: .7em; }
+.sets-filter button { flex: 1; }
+.sets-filter button[aria-pressed="true"] { background: var(--rot); border-color: var(--rot); }
+
+/* Binder */
+.binder { display: grid; gap: .7em; max-width: 640px; margin: 0 auto; }
+.binder-seiten { display: flex; gap: .3em; overflow-x: auto; padding-bottom: .2em; }
+.binder-seiten button { white-space: nowrap; }
+.binder-seiten button[aria-selected="true"] { background: var(--rot); border-color: #e0545d; }
+.binder-werkzeug, .binder-aktionen, .binder-rueckfrage { display: flex; flex-wrap: wrap; gap: .4em; align-items: center; }
+.binder-eingabe { display: flex; flex-wrap: wrap; gap: .4em; align-items: end; }
+.binder-eingabe label, .binder-suche label { display: grid; gap: .3em; flex: 1; min-width: 12em; }
+.binder-rueckfrage { background: #4a1d21; border: 1px solid var(--rot); border-radius: 8px; padding: .5em .7em; }
+.binder-gefahr { background: var(--rot); }
+.binder-kopf { margin: 0; font-size: 1.1em; }
+.binder-kopf small { color: var(--leise); font-weight: normal; margin-left: .4em; }
+.binder-raster { list-style: none; margin: 0; padding: .6em; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5em;
+  background: var(--flaeche); border: 1px solid var(--linie); border-radius: 10px; }
+.binder-fach { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 63 / 88; padding: 0; overflow: hidden;
+  border: 2px solid var(--linie); background: var(--grund); }
+.binder-fach img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.binder-leer { border-style: dashed; color: var(--leise); font-size: 2em; }
+.binder-eigen { border-color: var(--gruen); }
+.binder-aktiv { outline: 3px solid #f0c040; outline-offset: 1px; }
+.binder-platzhalter { padding: .3em; font-size: .75em; word-break: break-all; text-align: center; }
+.binder-suche { display: grid; gap: .5em; }
+.binder-suche input { width: 100%; }
+.binder-treffer { list-style: none; margin: 0; padding: 0; display: grid; gap: .3em; max-height: 50vh; overflow-y: auto; }
+.binder-treffer button { width: 100%; display: flex; align-items: center; gap: .6em; text-align: left; padding: .3em .5em; }
+.binder-treffer img, .binder-ohne-bild { width: 36px; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 3px; flex: none; background: var(--grund); }
+.binder-treffer button > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.binder-treffer small { color: var(--leise); }
+.binder-haken { color: var(--gruen); font-weight: 700; }
+
+/* Illudex */
+.illu-leiste { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; margin-bottom: .7em; }
+.illu-leiste input { flex: 1 1 180px; }
+.illu-leiste [role="group"] { display: flex; gap: .3em; }
+button[aria-pressed="true"] { background: var(--rot); border-color: var(--rot); }
+.illu-raster { list-style: none; padding: 0; margin: 0; display: grid; gap: .5em; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.illu-feld button { width: 100%; padding: 0; display: grid; overflow: hidden; border: 3px solid transparent; }
+.illu-feld img { width: 100%; aspect-ratio: 63 / 88; object-fit: cover; display: block; filter: grayscale(.85) brightness(.6); }
+.illu-feld.besitz button { border-color: var(--gruen); }
+.illu-feld.besitz img { filter: none; }
+.illu-name { font-size: .75em; padding: .25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.illu-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; margin-bottom: .7em; }
+.illu-kopf h2 { margin: 0; font-size: 1.2em; }
+
+.dialog-karte { padding: 0; width: min(94vw, 460px); border: 0; border-radius: 14px; background: var(--flaeche); color: var(--text); }
+.dialog-karte::backdrop { background: rgb(0 0 0 / 75%); }
+.dialog-inhalt { display: grid; justify-items: center; gap: .6rem; padding: 1rem; text-align: center; }
+.dialog-inhalt img { max-width: 100%; max-height: 65dvh; border-radius: 10px; }
+.dialog-inhalt h2, .dialog-inhalt p { margin: 0; }
+.dialog-inhalt button { background: var(--rot); }
