@@ -42,3 +42,5 @@
 .kachel-aktionen .kachel-plus.an { background: var(--gruen); border-color: var(--gruen); color: #04230b; font-weight: 700; }
 .kachel-aktionen .herz { color: #e0465a; }
 .kachel-aktionen .herz.an { border-color: #e0465a; }
+.kachel-aktionen .kachel-plus { display: grid; place-items: center; color: var(--text, #e8e8ea); }
+.kachel-aktionen .kachel-plus.an { color: var(--gruen); background: var(--flaeche); border-color: var(--gruen); }

@@ -41,7 +41,7 @@ test("Fast komplett zählt Untersets, öffnet das Raster und reagiert auf Besitz
   expect(screen.getByText(/2\/3 · noch 1 Karte · fehlt noch ~0,75/)).toBeVisible();
   fireEvent.click(screen.getAllByText("Ansehen")[0]);
   expect(location.search).toContain("kat=sv09");
-  fireEvent.click(await screen.findByLabelText("Bisasam 3"));
+  fireEvent.click(await screen.findByLabelText("Bisasam 3 zur Sammlung hinzufügen"));
   await screen.findByText(/3\/3 · komplett/);
   fireEvent.click(screen.getByText("Fast komplett"));
   expect(await screen.findByText("0 offen")).toBeVisible();

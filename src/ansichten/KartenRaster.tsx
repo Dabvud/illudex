@@ -3,6 +3,7 @@ import type { Karte, SetInfo } from "../typen";
 import { bildKlein, ladeJson } from "../daten/laden";
 import { aktualisierePreise, euro, preis, usePreisStand } from "../daten/preise";
 import "../stil/raster.css";
+import { KartenAktionen } from "./KartenAktionen";
 
 export type Sortierung = { art: "preis" | "nummer" | "datum"; auf: boolean };
 
@@ -15,6 +16,8 @@ type Props = {
   standard?: Sortierung;
   /** Exemplare je Karte für das Abzeichen „2×“. */
   anzahl?: (id: string) => number;
+  wunsch?: (id: string) => boolean;
+  umschaltenWunsch?: (id: string) => void;
 };
 
 // Wie KURZ in tcgdex_details.py (Bisasaldo); Unbekanntes bleibt ausgeschrieben.
@@ -49,7 +52,7 @@ function gespeicherteSortierung(): Sortierung | null {
 
 /** Werkzeugleiste wie im Katalog/in der Sammlung von Bisasaldo (Nur Vollbild, Preis/Nummer/Datum, Seltenheiten, nur fehlende,
  *  Auswahl, Preise aktualisieren), dann das Raster. Tippen auf die Karte schaltet Besitz (im Auswahlmodus: wählt), die Lupe öffnet die Großansicht. */
-export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = { art: "nummer", auf: true }, anzahl }: Props) {
+export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = { art: "nummer", auf: true }, anzahl, wunsch, umschaltenWunsch }: Props) {
   const [sortierung, setSortierung] = useState<Sortierung>(() => gespeicherteSortierung() ?? standard);
   const [nurVollbild, setNurVollbild] = useState(() => localStorage.getItem(VOLLBILD_KEY) === "1");
   const [nurFehlende, setNurFehlende] = useState(false);
@@ -130,9 +133,10 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
             const rang = kurz(k);
             return (
               <li key={k.id} className={"karte" + (meins ? " besitz" : "") + (gewaehlt ? " gewaehlt" : "")}>
-                <button type="button" className="karte-knopf" aria-pressed={waehlen ? gewaehlt : meins} disabled={waehlen && meins}
-                        aria-label={`${k.name} ${k.nr}${meins ? ", im Besitz" : waehlen ? ", auswählen oder abwählen" : ""}`}
-                        onClick={() => (waehlen ? waehle(k.id) : umschalten(k.id))}>
+                {/* Tippen öffnet die Karte (wie Bisasaldo); Besitz/Wunsch über die Knöpfe darunter. Ohne oeffnen bleibt Tippen = abhaken. */}
+                <button type="button" className="karte-knopf" aria-pressed={waehlen ? gewaehlt : undefined} disabled={waehlen && meins}
+                        aria-label={`${k.name} ${k.nr}${meins ? ", im Besitz" : ""}${waehlen && !meins ? ", auswählen oder abwählen" : ""}`}
+                        onClick={() => (waehlen ? waehle(k.id) : oeffnen ? oeffnen(k, sichtbar) : umschalten(k.id))}>
                   {bild ? <img src={bild} alt="" loading="lazy" /> : <span className="ohne-bild">{k.name}</span>}
                   {(meins || gewaehlt) && <span className="haken" aria-hidden>✓</span>}
                   {n > 1 && <span className="raster-anzahl">{n}×</span>}
@@ -140,12 +144,12 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
                 </button>
                 <div className="karte-zeile">
                   <span className="karte-name">{k.name}</span>
-                  {oeffnen && <button type="button" className="lupe" aria-label={`${k.name} groß ansehen`} onClick={() => oeffnen(k, sichtbar)}>🔍</button>}
                 </div>
                 <div className="raster-info leise">
                   {[`${set?.kuerzel ?? k.set} ${k.nr}`, set?.erschienen.slice(0, 4)].filter(Boolean).join(" · ")}
                 </div>
                 <div className="raster-preis">{preis(k) === undefined ? "kein Preis" : "~" + euro(preis(k))}</div>
+                {!waehlen && <KartenAktionen k={k} meins={meins} umschalten={umschalten} gewuenscht={wunsch?.(k.id)} umschaltenWunsch={umschaltenWunsch} />}
               </li>
             );
           })}

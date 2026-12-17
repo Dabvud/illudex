@@ -119,7 +119,7 @@ function Uebersicht({ daten: [alle, sets, illudex], s, oeffnen, name }: AnsichtP
     {detail ? <>
       <button onClick={() => gehe({ kat: null })}>← Zurück zur {sa === "sets" ? "Set" : sa === "kategorien" ? "Kategorie" : "Pokémon"}-Auswahl</button>
       <h3>{fortschritt(detail)}</h3>
-      <KartenRaster key={detail.art + detail.id} karten={detail.karten} besitz={s.hat} umschalten={s.umschalten} anzahl={s.anzahl}
+      <KartenRaster key={detail.art + detail.id} karten={detail.karten} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl}
         oeffnen={oeffnen} standard={sa === "sets" ? undefined : { art: "datum", auf: false }} />
     </> : sa === "auswertung" ? <Auswertung s={s} eigene={eigene} wert={summe} oeffnen={oeffnen}
       sets={master.map(g => ({ ...g, wert: wert(g.karten) }))} />

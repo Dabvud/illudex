@@ -7,6 +7,7 @@ import { kartenSchluessel } from "../sammlung/schluessel";
 import { useOrt } from "../ort";
 import type { AnsichtProps } from "./props";
 import "../stil/pokedex.css";
+import { KartenAktionen } from "./KartenAktionen";
 
 const FILTER = ["Alle", "Fehlende", "Eigene"] as const;
 const BASIS_KEY = "illudex.basis", BUDGET_KEY = "illudex.budget";
@@ -44,14 +45,8 @@ export function Kacheln({ karten, s, oeffnen, gross = false, herz }: {
             <div className="karte-zeile">
               <span className="karte-name">{k.name} <small>{k.nr}</small></span>
             </div>
-            <div className="kachel-aktionen">
-              <button type="button" className={"kachel-plus" + (meins ? " an" : "")} aria-pressed={meins}
-                aria-label={`${k.name} ${k.nr} ${meins ? "aus der Sammlung nehmen" : "zur Sammlung hinzufügen"}`}
-                onClick={() => s.umschalten(k.id)}>{meins ? "✓" : "＋"}</button>
-              {(herz(k) || gewuenscht) && <button type="button" className={"herz" + (gewuenscht ? " an" : "")} aria-pressed={gewuenscht}
-                aria-label={`${k.name} ${k.nr} ${gewuenscht ? "von der Wunschliste nehmen" : "auf die Wunschliste"}`}
-                onClick={() => s.umschaltenWunsch(k.id)}>{gewuenscht ? "♥" : "♡"}</button>}
-            </div>
+            <KartenAktionen k={k} meins={meins} umschalten={s.umschalten} gewuenscht={gewuenscht}
+              umschaltenWunsch={herz(k) || gewuenscht ? s.umschaltenWunsch : undefined} />
             <span className="karte-preis leise">{meins ? (p === undefined ? "Preis unbekannt" : "~" + euro(p)) : "fehlt" + (p === undefined ? "" : " · ~" + euro(p))}</span>
           </li>
         );
@@ -81,7 +76,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
     ladeJson<IlludexEintrag[]>("illudex.json").then(setEintraege, () => setFehler(true));
   }, [versuch]);
   // Normale Karten erst laden, wenn der Schalter an ist (suche.json ist groß)
-  useEffect(() => { if (basis && !alle) ladeAlle().then(setAlle, () => s.setFehler("Normale Karten konnten nicht geladen werden")); }, [basis, alle, s]);
+  useEffect(() => { if ((basis || dex) && !alle) ladeAlle().then(setAlle, () => s.setFehler("Normale Karten konnten nicht geladen werden")); }, [basis, dex, alle, s]);
   // Zurück aus einem Pokémon: dort weiter, wo es in der Liste steht
   const [zuletzt, setZuletzt] = useState<number | null>(null);
   useEffect(() => {
@@ -116,6 +111,10 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
       || (s.hat(a.id) ? preisOder(b, -1) - preisOder(a, -1) : preisOder(a, Infinity) - preisOder(b, Infinity)));
     const summe = (l: Karte[]) => l.reduce((x, k) => x + (preis(k) ?? 0) * Math.max(1, s.anzahl(k.id)), 0);
     const fehlt = karten.filter(k => !s.hat(k.id));
+    // Alle übrigen Karten des Pokémon (keine Vollbilder), gleiche Reihenfolge
+    const vollbildIds = new Set(gewaehlt.karten.map(k => k.id));
+    const weitere = (alle ?? []).filter(k => k.dex?.includes(gewaehlt.dex) && !vollbildIds.has(k.id))
+      .sort((a, b) => Number(s.hat(b.id)) - Number(s.hat(a.id)) || preisOder(b, -1) - preisOder(a, -1));
     return (
       <section>
         <div className="illu-kopf">
@@ -126,7 +125,10 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
         </div>
         <p className="leise">Wert ~{euro(summe(karten.filter(k => s.hat(k.id))))}
           {fehlt.some(k => preis(k) !== undefined) && ` · fehlt noch ~${euro(fehlt.reduce((x, k) => x + (preis(k) ?? 0), 0))}`}</p>
+        <h3>Vollbilder ({karten.length})</h3>
         <Kacheln karten={karten} s={s} oeffnen={oeffnen} gross herz={k => !s.hat(k.id)} />
+        <h3>Weitere Karten {alle ? `(${weitere.filter(k => s.hat(k.id)).length}/${weitere.length})` : ""}</h3>
+        {alle ? <Kacheln karten={weitere} s={s} oeffnen={oeffnen} herz={k => !s.hat(k.id)} /> : <p className="leise">Karten laden …</p>}
       </section>
     );
   }

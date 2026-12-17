@@ -199,7 +199,7 @@ function SetKarten({ set, zurueck, s, oeffnen }: AnsichtProps & { set: SetInfo; 
       </div>
       {fehler ? <LadeFehler text="Set konnte nicht geladen werden" nochmal={() => setVersuch(v => v + 1)} />
         : !karten ? <p className="leise">Lädt …</p>
-        : <KartenRaster karten={sichtbar} besitz={s.hat} umschalten={s.umschalten} anzahl={s.anzahl} oeffnen={oeffnen} />}
+        : <KartenRaster karten={sichtbar} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl} oeffnen={oeffnen} />}
     </div>
   );
 }

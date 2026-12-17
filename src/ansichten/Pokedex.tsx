@@ -75,7 +75,7 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
             ))}
           </div>
         )}
-        {gruppe && <KartenRaster anzahl={s.anzahl} key={[...ids].join()} karten={karten} besitz={s.hat} umschalten={s.umschalten} oeffnen={oeffnen} standard={{ art: "datum", auf: false }} />}
+        {gruppe && <KartenRaster anzahl={s.anzahl} key={[...ids].join()} karten={karten} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} oeffnen={oeffnen} standard={{ art: "datum", auf: false }} />}
       </section>
     );
   }

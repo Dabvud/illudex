@@ -102,7 +102,7 @@ export function KartenSuche({ s, oeffnen, children }: React.PropsWithChildren<An
           {formen.map(f => <button key={f} aria-pressed={(art ?? "alle") === f.toLowerCase()}
             onClick={() => gehe({ form: f === "Alle" ? null : f.toLowerCase() })}>{f}</button>)}
         </div>
-        <KartenRaster key={frage} karten={ergebnis.treffer} besitz={s.hat} umschalten={s.umschalten} anzahl={s.anzahl}
+        <KartenRaster key={frage} karten={ergebnis.treffer} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl}
           standard={{ art: "datum", auf: false }} oeffnen={oeffnen} />
         {ergebnis.mehr && <p className="leise suche-mehr">Mehr als 200 Treffer – genauer suchen</p>}
       </>)}

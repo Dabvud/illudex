@@ -73,7 +73,7 @@ test("Klick zeigt alle Karten des Pokémon, Zurück zur Liste", async () => {
   await userEvent.click(zeile(1)!);
   expect(screen.getByRole("heading", { name: "Bisasam" })).toBeInTheDocument();
   expect(screen.getByText("2 Karten")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Bisasam 001" }));
+  await userEvent.click(screen.getByRole("button", { name: "Bisasam 001 zur Sammlung hinzufügen" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Bisasam 001, im Besitz" })).toBeInTheDocument());
   await userEvent.click(screen.getByRole("button", { name: "← Zurück zum Pokédex" }));
   await liste();

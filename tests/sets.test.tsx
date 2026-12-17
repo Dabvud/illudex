@@ -85,7 +85,7 @@ test("Filter „Fehlende“ blendet eigene Karten aus", async () => {
 test("Karte antippen schaltet Besitz und aktualisiert den Fortschritt", async () => {
   await mitBesitz();
   fireEvent.click(await screen.findByRole("button", { name: /Maskerade im Zwielicht/ }));
-  fireEvent.click(await screen.findByRole("button", { name: "Pinsir 003" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Pinsir 003 zur Sammlung hinzufügen" }));
   expect(await screen.findByRole("button", { name: /Pinsir 003, im Besitz/ })).toBeInTheDocument();
   expect(screen.getByText("1 / 3")).toBeInTheDocument();
 });
@@ -132,4 +132,13 @@ test("Meine Sets und Sortierung bleiben beim Rücksprung erhalten", async () => 
   fireEvent.click(screen.getByText("← Alle Sets"));
   expect(screen.getByText("Maskerade im Zwielicht").closest("button")).toHaveFocus();
   expect(screen.queryByText("Nebel der Sagen")).toBeNull();
+});
+
+test("Karte antippen öffnet sie, ♡ setzt sie auf die Wunschliste", async () => {
+  await mitBesitz();
+  fireEvent.click(await screen.findByRole("button", { name: /Maskerade im Zwielicht/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Pinsir 003" }));
+  expect(dialog).toHaveBeenCalledWith(expect.objectContaining({ nr: "003" }), expect.any(Array));
+  fireEvent.click(screen.getByRole("button", { name: "Pinsir 003 auf die Wunschliste" }));
+  expect(await screen.findByRole("button", { name: "Pinsir 003 von der Wunschliste nehmen" })).toBeInTheDocument();
 });

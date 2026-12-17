@@ -65,6 +65,6 @@ export function Katalog({ datei, s, oeffnen }: AnsichtProps & { datei: "trainer.
       </button>)}
     </div>}
     <KartenRaster karten={ids.flatMap(id => karten.get(id) ?? [])}
-      besitz={s.hat} umschalten={s.umschalten} anzahl={s.anzahl} oeffnen={oeffnen} />
+      besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl} oeffnen={oeffnen} />
   </>;
 }
