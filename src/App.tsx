@@ -4,19 +4,25 @@ import { firebaseSpeicher, speicherImSpeicher, type Speicher } from "./sammlung/
 import { FEHLER_SPEICHERN, useSammlung } from "./sammlung/useSammlung";
 import { Anmeldung } from "./ansichten/Anmeldung";
 import { Illudex } from "./ansichten/Illudex";
-import { Sets } from "./ansichten/Sets";
+import { Katalog } from "./ansichten/Katalog";
+import { MeineSammlung } from "./ansichten/MeineSammlung";
 import { Binder } from "./ansichten/Binder";
+import { useOrt } from "./ort";
 import { KartenDialog } from "./ansichten/KartenDialog";
 
-const REITER = ["Illudex", "Sets", "Binder"] as const;
+// Reiter wie die Bereiche in Bisasaldo; der aktive steht in der Adresse (?r=…)
+const REITER = ["Illudex", "Katalog", "Sammlung", "Binder"] as const;
 type Reiter = (typeof REITER)[number];
 const NAME_KEY = "illudex.name";
 
 export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: () => Promise<Speicher> }) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "");
-  const [reiter, setReiter] = useState<Reiter>("Illudex");
+  const [ort] = useOrt();
+  const reiter: Reiter = REITER.find(r => r.toLowerCase() === ort.r) ?? "Illudex";
+  // Neuer Reiter beginnt leer; Ansichten legen ihre eigenen Schlüssel dazu
+  const setReiter = (r: Reiter) => { history.pushState(null, "", location.pathname + "?r=" + r.toLowerCase()); dispatchEvent(new Event("illudex-ort")); };
   const [speicher, setSpeicher] = useState<Speicher | null>(null);
-  const [dialog, setDialog] = useState<Karte | null>(null);
+  const [dialog, setDialog] = useState<{ karte: Karte; liste?: Karte[] } | null>(null);
   const [offline, setOffline] = useState(false);
   const s = useSammlung(speicher, name);
 
@@ -28,7 +34,7 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
 
   if (!name) return <Anmeldung anmelden={n => { localStorage.setItem(NAME_KEY, n); setName(n); }} />;
 
-  const props = speicher && { name, speicher, s, oeffnen: setDialog };
+  const props = speicher && { name, speicher, s, oeffnen: (karte: Karte, liste?: Karte[]) => setDialog({ karte, liste }) };
   return (
     <div className="app">
       <header className="kopf">
@@ -45,10 +51,11 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
       <main>
         {!props ? <p className="leise">Lädt …</p>
           : reiter === "Illudex" ? <Illudex {...props} />
-          : reiter === "Sets" ? <Sets {...props} />
+          : reiter === "Katalog" ? <Katalog {...props} />
+          : reiter === "Sammlung" ? <MeineSammlung {...props} />
           : <Binder {...props} />}
       </main>
-      {dialog && <KartenDialog karte={dialog} schliessen={() => setDialog(null)} />}
+      {dialog && <KartenDialog karte={dialog.karte} liste={dialog.liste} schliessen={() => setDialog(null)} />}
     </div>
   );
 }

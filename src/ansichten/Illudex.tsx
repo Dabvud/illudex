@@ -46,7 +46,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
           <h2>#{gewaehlt.dex} {gewaehlt.name}</h2>
           <span className="leise">{n}/{gewaehlt.karten.length} Vollbilder</span>
         </div>
-        <KartenRaster karten={gewaehlt.karten} besitz={s.hat} umschalten={s.umschalten} oeffnen={oeffnen} />
+        <KartenRaster karten={gewaehlt.karten} besitz={s.hat} umschalten={s.umschalten} oeffnen={oeffnen} standard={{ art: "datum", auf: false }} />
       </section>
     );
   }

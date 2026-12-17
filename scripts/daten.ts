@@ -3,6 +3,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { illudexReihenfolge, zuordnung } from "../src/daten/namen.ts";
 import namen from "../src/daten/pokemon_namen.json" with { type: "json" };
 import { ultraVollbild, type GqlKarte } from "../src/daten/vollbild.ts";
+import { baueThemen, baueTrainer } from "./katalog.ts";
 import type { IlludexEintrag, Karte, SetInfo } from "../src/typen.ts";
 
 const seltenheiten = [
@@ -18,6 +19,7 @@ type DeSet = {
   name: string;
   serie: { id: string; name: string };
   abbreviation?: { official?: string };
+  cardCount?: { official?: number };
   releaseDate: string;
   logo?: string;
   cards: { id: string; localId: string; name: string; image?: string }[];
@@ -41,10 +43,10 @@ async function abruf<T>(pfad: string, query?: string): Promise<T> {
   }
 }
 
-async function parallel<T, U>(liste: T[], laden: (wert: T) => Promise<U>): Promise<U[]> {
+async function parallel<T, U>(liste: T[], laden: (wert: T) => Promise<U>, breite = 6): Promise<U[]> {
   const ergebnis: U[] = [];
   const aufgaben = liste.entries();
-  await Promise.all(Array.from({ length: 6 }, async () => {
+  await Promise.all(Array.from({ length: breite }, async () => {
     for (const [i, wert] of aufgaben) ergebnis[i] = await laden(wert);
   }));
   return ergebnis;
@@ -75,6 +77,7 @@ const sets = await parallel([...liste, ...nurEnglisch], async ({ id, englisch }:
     id, name: set.name, serie: set.serie.name, erschienen: set.releaseDate,
     logo: (set.logo ?? enLogos.get(id)) ? (set.logo ?? enLogos.get(id)) + ".webp" : null, anzahl: set.cards.length,
     kuerzel: set.abbreviation?.official ?? null, teile: [id], ...(englisch && { englisch }),
+    ...(set.cardCount?.official && { offiziell: set.cardCount.official }),
   };
   const karten: Karte[] = set.cards.map(k => ({
     id: k.id, nr: k.localId, name: k.name, bild: k.image ?? null, set: id,
@@ -92,6 +95,35 @@ for (const [unter, haupt] of Object.entries(UNTERSETS)) {
 }
 const kacheln = sets.filter(s => !s.pocket && !(s.info.id in UNTERSETS) && s.info.anzahl > 0);
 const englischeIds = new Set(nurEnglisch.map(s => s.id));
+
+// Details je Karte (Seltenheit, Pokédex, Cardmarket-Preis) – TCGdex hat dafür keine Sammelabfrage.
+type Detail = { rarity?: string; dexId?: number[]; pricing?: { cardmarket?: Record<string, number | null> } };
+const cent = (cm: Record<string, number | null> | undefined, feld: string) => {
+  const w = cm?.[feld];
+  return typeof w === "number" && w > 0 ? Math.round(w * 100) : undefined;
+};
+let ohneDetails = 0;
+await parallel(suche, async k => {
+  let d: Detail;
+  try {
+    const antwort = await fetch(`https://api.tcgdex.net/v2/${englischeIds.has(k.set) ? "en" : "de"}/cards/${encodeURIComponent(k.id)}`,
+      { signal: AbortSignal.timeout(30000) });
+    if (!antwort.ok) throw new Error(String(antwort.status));
+    d = await antwort.json();
+  } catch {
+    ohneDetails++; // einzelne Karte ohne Details ist kein Abbruchgrund
+    return;
+  }
+  const cm = d.pricing?.cardmarket;
+  if (d.rarity) k.selten = d.rarity;
+  if (d.dexId?.length) k.dex = d.dexId;
+  const preis = cent(cm, "avg7") ?? cent(cm, "trend") ?? cent(cm, "avg30");
+  if (preis) k.cent = preis;
+  const p30 = cent(cm, "avg30");
+  if (p30) k.cent30 = p30;
+}, 16);
+console.log(`Details: ${suche.length - ohneDetails}/${suche.length}, mit Preis: ${suche.filter(k => k.cent).length}`);
+if (ohneDetails > suche.length / 10) throw new Error(`Zu viele Karten ohne Details: ${ohneDetails}`);
 // Illudex bleibt bei deutschen Karten
 const deutsch = new Map(suche.filter(k => !englischeIds.has(k.set)).map(k => [k.id, k]));
 
@@ -101,6 +133,9 @@ const galerieKarten = await parallel(galerien, async id => {
     `{ set(id: "${id}") { cards { id localId dexId } } }`);
   return set.cards;
 });
+// „Nur Vollbild“ wie Bisasaldo: Vollbild-Seltenheiten, Galerien, dazu alle V/VMAX/VSTAR/V-UNION (Nutzerwunsch dort)
+const vollbildIds = new Set([...vollbilder.flat(), ...galerieKarten.flat()].map(k => k.id));
+for (const k of suche) if (vollbildIds.has(k.id) || /[- ](V|VMAX|VSTAR|V-UNION)$/.test(k.name)) k.vollbild = true;
 const gruppen = new Map<number, Set<string>>(); // Karten-IDs je Pokémon
 for (const { id, dexId } of [...vollbilder.flat(), ...galerieKarten.flat()]) {
   const karte = deutsch.get(id);
@@ -126,3 +161,5 @@ for (const { info, karten } of kacheln) await speichern(`set/${info.id}`, karten
 await speichern("sets", kacheln.map(s => s.info));
 await speichern("illudex", illudex);
 await speichern("suche", suche);
+await speichern("themen", baueThemen(suche));
+await speichern("trainer", baueTrainer(suche));

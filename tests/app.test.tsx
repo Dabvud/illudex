@@ -13,7 +13,7 @@ it("speichert den Namen, zeigt alle Reiter und meldet wieder ab", async () => {
   await user.type(screen.getByRole("textbox", { name: "Dein Name" }), "Mia");
   await user.click(screen.getByRole("button", { name: "Los geht's" }));
   expect(localStorage.getItem("illudex.name")).toBe("mia");
-  for (const name of ["Illudex", "Sets", "Binder"]) {
+  for (const name of ["Illudex", "Katalog", "Sammlung", "Binder"]) {
     expect(screen.getByRole("button", { name })).toBeVisible();
   }
   await user.click(screen.getByTitle("Abmelden"));

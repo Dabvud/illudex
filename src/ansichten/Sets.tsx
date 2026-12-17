@@ -9,7 +9,7 @@ const FILTER = ["Alle", "Fehlende", "Eigene"] as const;
 type Filter = (typeof FILTER)[number];
 
 /** Eigene Karten je Set aus den Besitz-Schlüsseln, ohne Set-Dateien zu laden. */
-export function zaehleJeSet(sets: SetInfo[], besitz: Record<string, true>): Map<string, number> {
+export function zaehleJeSet(sets: SetInfo[], besitz: Record<string, unknown>): Map<string, number> {
   // Teil-ID → Kachel (Galerien zählen beim Hauptset); längster Präfix zuerst, damit „sv06.5-…“ nicht bei „sv06“ landet.
   const kachel = new Map(sets.flatMap(s => (s.teile ?? [s.id]).map(t => [t, s.id] as const)));
   const ids = [...kachel.keys()].sort((a, b) => b.length - a.length);

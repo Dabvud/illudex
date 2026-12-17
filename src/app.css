@@ -96,4 +96,29 @@ button[aria-pressed="true"] { background: var(--rot); border-color: var(--rot); 
 .dialog-inhalt { display: grid; justify-items: center; gap: .6rem; padding: 1rem; text-align: center; }
 .dialog-inhalt img { max-width: 100%; max-height: 65dvh; border-radius: 10px; }
 .dialog-inhalt h2, .dialog-inhalt p { margin: 0; }
-.dialog-inhalt button { background: var(--rot); }
+.dialog-schliessen { background: var(--rot); }
+.dialog-ohne-bild { display: grid; place-items: center; width: 220px; aspect-ratio: 63 / 88; border-radius: 10px; background: var(--grund); color: var(--leise); }
+.dialog-blaettern { display: flex; align-items: center; gap: .8em; }
+.dialog-blaettern button { font-size: 1.3em; line-height: 1; padding: .2em .7em; }
+.dialog-maerkte { display: grid; gap: .4rem; width: 100%; padding-top: .6rem; border-top: 1px solid var(--linie); }
+.dialog-maerkte h3 { margin: 0; font-size: 1em; }
+.dialog-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em; }
+.dialog-links a { color: inherit; text-decoration: none; background: var(--grund); border: 1px solid var(--linie); border-radius: 8px; padding: .35em .7em; font-size: .9em; }
+.dialog-links a:hover { border-color: var(--leise); }
+
+/* Werkzeugleiste über jedem Kartenraster (wie Katalog in Bisasaldo) */
+.raster-werkzeuge { display: flex; flex-wrap: wrap; align-items: center; gap: .5em .8em; margin-bottom: .6em; }
+.raster-werkzeuge [role="group"] { display: flex; gap: .3em; }
+
+/* Kartensuche über alle Sets */
+.suche { display: grid; gap: .5em; margin-bottom: 1em; }
+.suche-feld { display: grid; gap: .3em; font-weight: 600; }
+.suche-feld input { width: 100%; font-weight: normal; }
+.suche-mehr { text-align: center; }
+
+/* Trainer und Themen */
+.katalog-kachel img { width: 100%; aspect-ratio: 63 / 88; object-fit: contain; border-radius: 6px; }
+.katalog-kachel strong { font-size: .95em; line-height: 1.25; overflow-wrap: anywhere; }
+.katalog-kachel:hover, .katalog-filter button:hover { border-color: var(--leise); }
+.katalog-filter { display: flex; flex-wrap: wrap; gap: .35em; margin-bottom: .8em; }
+.katalog-filter button[aria-pressed="true"] { background: var(--rot); border-color: #e0545d; }

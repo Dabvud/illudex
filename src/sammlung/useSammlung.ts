@@ -17,5 +17,21 @@ export function useSammlung(speicher: Speicher | null, name: string) {
   const umschalten = useCallback((id: string) => {
     speicher?.setzeBesitz(name, id, !sammlung.besitz[kartenSchluessel(id)]).catch(() => setFehler(FEHLER_SPEICHERN));
   }, [speicher, name, sammlung]);
-  return { sammlung, fehler, hat, umschalten, setFehler };
+  const melden = useCallback((p: Promise<void> | undefined) => { p?.catch(() => setFehler(FEHLER_SPEICHERN)); }, []);
+  /** Anzahl Exemplare (0 = nicht im Besitz). */
+  const anzahl = useCallback((id: string) => {
+    const w = sammlung.besitz[kartenSchluessel(id)];
+    return w === true ? 1 : typeof w === "number" ? w : 0;
+  }, [sammlung]);
+  const setzeAnzahl = useCallback((id: string, n: number) => {
+    const k = Math.max(0, Math.min(99, Math.round(n)));
+    melden(speicher?.setze(name, ["besitz", kartenSchluessel(id)], k === 0 ? null : k === 1 ? true : k));
+  }, [speicher, name, melden]);
+  const wunsch = useCallback((id: string) => Boolean(sammlung.wunsch[kartenSchluessel(id)]), [sammlung]);
+  const umschaltenWunsch = useCallback((id: string) => {
+    melden(speicher?.setze(name, ["wunsch", kartenSchluessel(id)], sammlung.wunsch[kartenSchluessel(id)] ? null : true));
+  }, [speicher, name, sammlung, melden]);
+  /** Rohes Schreiben (Listen usw.), Fehler landen in der Meldung. */
+  const setze = useCallback((teile: string[], wert: unknown) => melden(speicher?.setze(name, teile, wert)), [speicher, name, melden]);
+  return { sammlung, fehler, hat, umschalten, setFehler, anzahl, setzeAnzahl, wunsch, umschaltenWunsch, setze };
 }

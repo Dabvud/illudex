@@ -7,5 +7,6 @@ export type AnsichtProps = {
   name: string;
   speicher: Speicher;
   s: ReturnType<typeof useSammlung>;
-  oeffnen: (k: Karte) => void; // Kartendialog
+  /** Kartendialog; liste = sichtbare Karten in angezeigter Reihenfolge zum Blättern ‹ › */
+  oeffnen: (k: Karte, liste?: Karte[]) => void;
 };

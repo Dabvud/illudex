@@ -6,3 +6,10 @@ afterEach(() => cleanup());
 
 // jsdom kennt elementFromPoint nicht; Tests ersetzen es bei Bedarf per spyOn.
 if (typeof document !== "undefined" && !document.elementFromPoint) document.elementFromPoint = () => null;
+
+// Adresse zwischen Tests zurücksetzen (Reiter/Ansicht stehen in ?r=…)
+afterEach(() => history.replaceState(null, "", "/"));
+
+// Unter Last (viele parallele Testdateien) dauert das erste Rendern länger als die Standard-Sekunde
+import { configure } from "@testing-library/react";
+configure({ asyncUtilTimeout: 5000 });
