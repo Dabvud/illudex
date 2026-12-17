@@ -10,10 +10,14 @@ const seltenheiten = [
   "Secret Rare", "Shiny Ultra Rare", "Shiny rare V", "Shiny rare VMAX", "Ultra Rare",
 ];
 const galerien = ["swsh9tg", "swsh10tg", "swsh11tg", "swsh12tg", "swsh12.5gg"];
+// wie Bisasaldo (sammlung.UNTERSETS): Untersets ohne eigene Kachel, Karten beim Hauptset
+const UNTERSETS: Record<string, string> = { "30th-c": "30th", cel25cc: "cel25", swsh12tg: "swsh12", swsh9tg: "swsh9",
+  swsh10tg: "swsh10", swsh11tg: "swsh11", "swsh12.5gg": "swsh12.5" };
 
 type DeSet = {
   name: string;
-  serie: { name: string };
+  serie: { id: string; name: string };
+  abbreviation?: { official?: string };
   releaseDate: string;
   logo?: string;
   cards: { id: string; localId: string; name: string; image?: string }[];
@@ -58,20 +62,31 @@ async function seltenheit(name: string) {
 }
 
 const liste = await abruf<{ id: string }[]>("de/sets");
+// deutsches Logo bevorzugt, sonst englisches (wie Bisasaldo)
+const enLogos = new Map((await abruf<{ id: string; logo?: string }[]>("en/sets")).filter(s => s.logo).map(s => [s.id, s.logo!]));
 const sets = await parallel(liste, async ({ id }) => {
   if (!/^[\w-][\w.-]*$/.test(id)) throw new Error(`Ungültige Set-ID: ${id}`);
   const set = await abruf<DeSet>(`de/sets/${id}`);
   const info: SetInfo = {
     id, name: set.name, serie: set.serie.name, erschienen: set.releaseDate,
-    logo: set.logo ? set.logo + ".webp" : null, anzahl: set.cards.length,
+    logo: (set.logo ?? enLogos.get(id)) ? (set.logo ?? enLogos.get(id)) + ".webp" : null, anzahl: set.cards.length,
+    kuerzel: set.abbreviation?.official ?? null, teile: [id],
   };
   const karten: Karte[] = set.cards.map(k => ({
     id: k.id, nr: k.localId, name: k.name, bild: k.image ?? null, set: id,
   }));
-  return { info, karten };
+  return { info, karten, pocket: set.serie.id === "tcgp" }; // Pocket = Handyspiel, keine echten Karten
 });
 sets.sort((a, b) => b.info.erschienen.localeCompare(a.info.erschienen));
-const suche = sets.flatMap(s => s.karten);
+const suche = sets.filter(s => !s.pocket).flatMap(s => s.karten);
+for (const [unter, haupt] of Object.entries(UNTERSETS)) {
+  const u = sets.find(s => s.info.id === unter), h = sets.find(s => s.info.id === haupt);
+  if (!u || !h) continue;
+  h.karten.push(...u.karten);
+  h.info.anzahl += u.info.anzahl;
+  h.info.teile.push(unter);
+}
+const kacheln = sets.filter(s => !s.pocket && !(s.info.id in UNTERSETS) && s.info.anzahl > 0);
 const deutsch = new Map(suche.map(k => [k.id, k]));
 
 const vollbilder = await parallel(seltenheiten, seltenheit);
@@ -101,7 +116,7 @@ function speichern(pfad: string, daten: unknown) {
 if (sets.length < 100 || suche.length < 10000 || illudex.length < 500)
   throw new Error(`Datenpaket verdächtig klein (${sets.length} Sets, ${suche.length} Karten, ${illudex.length} Pokémon) – nichts geschrieben`);
 await mkdir("public/daten/set", { recursive: true });
-for (const { info, karten } of sets) await speichern(`set/${info.id}`, karten);
-await speichern("sets", sets.map(s => s.info));
+for (const { info, karten } of kacheln) await speichern(`set/${info.id}`, karten);
+await speichern("sets", kacheln.map(s => s.info));
 await speichern("illudex", illudex);
 await speichern("suche", suche);

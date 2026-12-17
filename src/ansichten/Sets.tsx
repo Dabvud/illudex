@@ -10,13 +10,14 @@ type Filter = (typeof FILTER)[number];
 
 /** Eigene Karten je Set aus den Besitz-Schlüsseln, ohne Set-Dateien zu laden. */
 export function zaehleJeSet(sets: SetInfo[], besitz: Record<string, true>): Map<string, number> {
-  // Längster Präfix zuerst, damit „sv06.5-…“ nicht bei „sv06“ landet.
-  const ids = sets.map(s => s.id).sort((a, b) => b.length - a.length);
+  // Teil-ID → Kachel (Galerien zählen beim Hauptset); längster Präfix zuerst, damit „sv06.5-…“ nicht bei „sv06“ landet.
+  const kachel = new Map(sets.flatMap(s => (s.teile ?? [s.id]).map(t => [t, s.id] as const)));
+  const ids = [...kachel.keys()].sort((a, b) => b.length - a.length);
   const zahl = new Map<string, number>();
   for (const schluessel of Object.keys(besitz)) {
     const id = kartenId(schluessel);
-    const set = ids.find(s => id.startsWith(s + "-"));
-    if (set) zahl.set(set, (zahl.get(set) ?? 0) + 1);
+    const teil = ids.find(s => id.startsWith(s + "-"));
+    if (teil) zahl.set(kachel.get(teil)!, (zahl.get(kachel.get(teil)!) ?? 0) + 1);
   }
   return zahl;
 }
@@ -40,21 +41,14 @@ export function Sets(props: AnsichtProps) {
   if (!sets) return <p className="leise">Lädt …</p>;
 
   const q = suche.trim().toLowerCase();
-  const gruppen = new Map<string, SetInfo[]>();
-  for (const set of sets) {
-    if (q && !set.name.toLowerCase().includes(q)) continue;
-    gruppen.set(set.serie, [...(gruppen.get(set.serie) ?? []), set]);
-  }
+  const liste = sets.filter(s => !q || s.name.toLowerCase().includes(q) || (s.kuerzel ?? "").toLowerCase() === q);
 
   return (
     <div className="sets">
-      <input type="search" className="sets-suche" placeholder="Set suchen …" aria-label="Set suchen"
+      <input type="search" className="sets-suche" placeholder="Set oder Kürzel suchen …" aria-label="Set suchen"
              value={suche} onChange={e => setSuche(e.target.value)} />
-      {!gruppen.size && <p className="leise">Kein Set gefunden.</p>}
-      {[...gruppen].map(([serie, liste]) => (
-        <section key={serie} className="sets-serie">
-          <h2>{serie}</h2>
-          <ul className="sets-liste">
+      {!liste.length && <p className="leise">Kein Set gefunden.</p>}
+      <ul className="sets-liste">
             {liste.map(set => {
               const eigene = zahl.get(set.id) ?? 0;
               return (
@@ -62,19 +56,15 @@ export function Sets(props: AnsichtProps) {
                   <button type="button" className={"sets-eintrag" + (set.anzahl > 0 && eigene >= set.anzahl ? " sets-komplett" : "")}
                           onClick={() => setOffen(set)}>
                     <span className="sets-logo">{set.logo ? <img src={set.logo} alt="" loading="lazy" /> : null}</span>
-                    <span className="sets-text">
-                      <strong>{set.name}</strong>
-                      <small className="leise">{set.erschienen.slice(0, 4)}</small>
-                    </span>
+                    <strong className="sets-name">{set.name}</strong>
+                    <small className="leise">{[set.kuerzel, set.erschienen.slice(0, 4)].filter(Boolean).join(" · ")}</small>
                     <span className="sets-zahl">{eigene} / {set.anzahl}</span>
                     <span className="sets-balken" aria-hidden><span style={{ width: `${Math.min(100, (eigene / (set.anzahl || 1)) * 100)}%` }} /></span>
                   </button>
                 </li>
               );
             })}
-          </ul>
-        </section>
-      ))}
+      </ul>
     </div>
   );
 }

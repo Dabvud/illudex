@@ -7,8 +7,8 @@ import { useSammlung } from "../src/sammlung/useSammlung";
 import type { Karte, SetInfo } from "../src/typen";
 
 const sets: SetInfo[] = [
-  { id: "sv06.5", name: "Nebel der Sagen", serie: "Karmesin & Purpur", erschienen: "2024-08-02", logo: null, anzahl: 2 },
-  { id: "sv06", name: "Maskerade im Zwielicht", serie: "Karmesin & Purpur", erschienen: "2024-05-24", logo: null, anzahl: 3 },
+  { id: "sv06.5", name: "Nebel der Sagen", serie: "Karmesin & Purpur", erschienen: "2024-08-02", logo: null, anzahl: 2, kuerzel: "SFA", teile: ["sv06.5"] },
+  { id: "sv06", name: "Maskerade im Zwielicht", serie: "Karmesin & Purpur", erschienen: "2024-05-24", logo: null, anzahl: 3, kuerzel: "TWM", teile: ["sv06"] },
 ];
 const karte = (set: string, nr: string, name: string): Karte => ({ id: `${set}-${nr}`, nr, name, bild: null, set });
 const sv06 = [karte("sv06", "001", "Tangela"), karte("sv06", "002", "Tangoloss"), karte("sv06", "003", "Pinsir")];
@@ -40,7 +40,7 @@ test("Fortschritt zählt nur Karten des eigenen Sets (sv06 und sv06.5 getrennt)"
   const nebel = await screen.findByRole("button", { name: /Nebel der Sagen/ });
   expect(nebel).toHaveTextContent("2 / 2");
   expect(screen.getByRole("button", { name: /Maskerade im Zwielicht/ })).toHaveTextContent("1 / 3");
-  expect(screen.getByRole("heading", { name: "Karmesin & Purpur" })).toBeInTheDocument();
+  expect(screen.getByText("SFA · 2024")).toBeInTheDocument(); // Kürzel · Jahr wie im Katalog von Bisasaldo
 });
 
 test("Suche filtert Sets nach Name", async () => {
@@ -87,8 +87,14 @@ test("Ladefehler beim Set zeigt „Nochmal“ und lädt erneut", async () => {
 });
 
 test("überlappende Set-IDs: längster Präfix gewinnt („30th“ vs. „30th-c“)", () => {
-  const info = (id: string): SetInfo => ({ id, name: id, serie: "x", erschienen: "2026", logo: null, anzahl: 1 });
+  const info = (id: string, teile = [id]): SetInfo => ({ id, name: id, serie: "x", erschienen: "2026", logo: null, anzahl: 1, kuerzel: null, teile });
   const zahl = zaehleJeSet([info("30th"), info("30th-c")], { "30th-001": true, "30th-c-001": true, "30th-c-002": true, "fremd-1": true });
   expect(zahl.get("30th")).toBe(1);
   expect(zahl.get("30th-c")).toBe(2);
+});
+
+test("Galerie zählt beim Hauptset (wie Bisasaldo)", () => {
+  const info = (id: string, teile: string[]): SetInfo => ({ id, name: id, serie: "x", erschienen: "2022", logo: null, anzahl: 1, kuerzel: null, teile });
+  const zahl = zaehleJeSet([info("swsh12", ["swsh12", "swsh12tg"])], { "swsh12-001": true, "swsh12tg-TG01": true });
+  expect(zahl.get("swsh12")).toBe(2);
 });
