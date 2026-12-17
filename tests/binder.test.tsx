@@ -28,6 +28,18 @@ beforeEach(() => {
 });
 
 describe("Binder", () => {
+  it("zeigt beim Laden einer Liste Platzhalter statt leerer Summen", async () => {
+    const sp = speicherImSpeicher();
+    await sp.setze("max", ["listen", "test", "name"], "Tausch");
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    await starte(sp, "Listen");
+    expect(await screen.findByText("Tausch (0)")).toBeInTheDocument();
+    const laden = screen.getByRole("group", { name: "Karten laden" });
+    expect(laden).toHaveAttribute("aria-busy", "true");
+    expect(laden.children).toHaveLength(6);
+    expect(screen.queryByText(/0\/0|Keine Treffer/)).toBeNull();
+  });
+
   it("blättert ab 900 px zwei Seiten per Wisch und behält die Darstellung", async () => {
     const sp = speicherImSpeicher();
     const karten = Array.from({ length: 19 }, (_, i) => ({ ...KARTEN[1], nr: String(i + 1), id: "base1-" + (i + 1) }));

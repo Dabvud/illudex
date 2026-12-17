@@ -1,5 +1,5 @@
 :root { color-scheme: dark; --rot: #b3202a; --gruen: #3fb950; --grund: #14161c; --flaeche: #1f232c; --linie: #2e3440;
-  --text: #e9ecf2; --leise: #98a1b3; font-family: system-ui, "Segoe UI", sans-serif; background: var(--grund); color: var(--text); }
+  --text: #e9ecf2; --leise: #98a1b3; --auswahl: #343c4b; --auswahl-rand: #7a8699; font-family: system-ui, "Segoe UI", sans-serif; background: var(--grund); color: var(--text); }
 * { box-sizing: border-box; }
 body { margin: 0; }
 button { font: inherit; color: inherit; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: .45em .8em; cursor: pointer; }
@@ -19,7 +19,7 @@ input, select { font: inherit; color: inherit; background: var(--flaeche); borde
   box-shadow: 0 -4px 14px rgba(0,0,0,.4); }
 .reiter button { display: grid; justify-items: center; gap: .15em; min-height: 3.9em; padding: .35em .2em; background: transparent;
   border: 1px solid transparent; border-radius: 12px; font-size: .95em; font-weight: 600; white-space: nowrap; }
-.reiter-symbol { font-size: 1.5em; line-height: 1; }
+.reiter-symbol { display: block; }
 .reiter button[aria-current="page"] { background: rgba(0,0,0,.3); border-color: rgba(255,255,255,.35); }
 .kopf-titel { flex: 1; min-width: 0; font-weight: 700; font-size: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kopf-titel small { font-weight: 400; font-size: .7em; opacity: .8; margin-left: .3em; }
@@ -54,7 +54,7 @@ main { padding: .7em; }
 .sets-kopf h2 { font-size: 1.1em; margin: 0; flex: 1; min-width: 0; }
 .sets-filter { display: flex; gap: .3em; margin-bottom: .7em; }
 .sets-filter button { flex: 1; }
-.sets-filter button[aria-pressed="true"] { background: var(--rot); border-color: var(--rot); }
+.sets-filter button[aria-pressed="true"] { background: var(--auswahl); border-color: var(--auswahl-rand); }
 
 /* Binder */
 .binder { display: grid; gap: .7em; max-width: 640px; margin: 0 auto; }
@@ -90,7 +90,7 @@ main { padding: .7em; }
 .illu-leiste { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; margin-bottom: .7em; }
 .illu-leiste input { flex: 1 1 180px; }
 .illu-leiste [role="group"] { display: flex; gap: .3em; }
-button[aria-pressed="true"] { background: var(--rot); border-color: var(--rot); }
+button[aria-pressed="true"] { background: var(--auswahl); border-color: var(--auswahl-rand); font-weight: 600; }
 .illu-raster { list-style: none; padding: 0; margin: 0; display: grid; gap: .5em; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 .illu-feld button { width: 100%; padding: 0; display: grid; overflow: hidden; border: 3px solid transparent; }
 .illu-feld img { width: 100%; aspect-ratio: 63 / 88; object-fit: cover; display: block; filter: grayscale(.85) brightness(.6); }
@@ -103,10 +103,11 @@ button[aria-pressed="true"] { background: var(--rot); border-color: var(--rot); 
 .dialog-karte { padding: 0; width: min(94vw, 460px); border: 0; border-radius: 14px; background: var(--flaeche); color: var(--text); }
 .dialog-karte::backdrop { background: rgb(0 0 0 / 75%); }
 .dialog-inhalt { display: grid; justify-items: center; gap: .6rem; padding: 1rem; text-align: center; }
-.dialog-inhalt img { max-width: 100%; max-height: 65dvh; border-radius: 10px; }
+/* Bild und Ersatz gleich groß und vorab reserviert: nichts springt beim Laden */
+.dialog-inhalt img, .dialog-ohne-bild { width: min(100%, 46dvh); height: auto; aspect-ratio: 63 / 88; object-fit: contain; border-radius: 10px; background: var(--grund); }
 .dialog-inhalt h2, .dialog-inhalt p { margin: 0; }
 .dialog-schliessen { background: var(--rot); }
-.dialog-ohne-bild { display: grid; place-items: center; width: 220px; aspect-ratio: 63 / 88; border-radius: 10px; background: var(--grund); color: var(--leise); }
+.dialog-ohne-bild { display: grid; place-items: center; color: var(--leise); }
 .dialog-blaettern { display: flex; align-items: center; gap: .8em; }
 .dialog-blaettern button { font-size: 1.3em; line-height: 1; padding: .2em .7em; }
 .dialog-maerkte { display: grid; gap: .4rem; width: 100%; padding-top: .6rem; border-top: 1px solid var(--linie); }
@@ -130,6 +131,16 @@ button[aria-pressed="true"] { background: var(--rot); border-color: var(--rot); 
 .katalog-kachel strong { font-size: .95em; line-height: 1.25; overflow-wrap: anywhere; }
 .katalog-kachel:hover, .katalog-filter button:hover { border-color: var(--leise); }
 .katalog-filter { display: flex; flex-wrap: wrap; gap: .35em; margin-bottom: .8em; }
-.katalog-filter button[aria-pressed="true"] { background: var(--rot); border-color: #e0545d; }
+.katalog-filter button[aria-pressed="true"] { background: var(--auswahl); border-color: var(--auswahl-rand); }
 .zurueck { flex-shrink: 0; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.3); font-weight: 700; padding: .45em .75em; }
 .zurueck:disabled { opacity: .35; cursor: default; }
+
+/* Ruhiges Feedback für Finger und Tastatur; Tippflächen mindestens 40 px */
+button, select, input:not([type=checkbox]):not([type=radio]) { min-height: 40px; }
+button { transition: background-color .15s, border-color .15s, transform .08s; -webkit-tap-highlight-color: transparent; }
+button:enabled:active, a:active { transform: scale(.97); }
+:focus-visible { outline: 2px solid #a8c7ff; outline-offset: 2px; }
+.abmelden { display: grid; place-items: center; min-width: 40px; }
+.dialog-blaettern button { min-width: 48px; }
+input[type=checkbox] { width: 1.15em; height: 1.15em; accent-color: #6aa1ff; }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } button:enabled:active { transform: none; } }

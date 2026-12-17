@@ -164,3 +164,17 @@ test("Gen-Grenzen", async () => {
   const { gen } = await import("../src/ansichten/Illudex");
   expect([gen(151), gen(152), gen(494), gen(649), gen(650), gen(1025)]).toEqual([1, 2, 5, 5, 6, 9]);
 });
+
+test("Fenster: Hintergrund bleibt beim Ändern ruhig, Zurück schließt erst das Fenster", async () => {
+  render(<App speicherFabrik={async () => speicherImSpeicher()} />);
+  await userEvent.click(await screen.findByRole("button", { name: "#6 Glurak" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Glurak-ex 223 ansehen" }));
+  const vorher = location.search;
+  await userEvent.click(await screen.findByRole("button", { name: /Habe ich/ }));
+  // dahinter noch unverändert
+  expect(screen.getByRole("button", { name: "Glurak-ex 223 zur Sammlung hinzufügen", hidden: true })).toBeInTheDocument();
+  history.back();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Schließen" })).toBeNull());
+  expect(location.search).toBe(vorher);
+  expect(await screen.findByRole("button", { name: "Glurak-ex 223 aus der Sammlung nehmen" })).toBeInTheDocument();
+});

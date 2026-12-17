@@ -20,7 +20,7 @@ test("Preis und Kürzel unter jeder Karte, Preis-Sortierung ↓ zuerst, ohne Pre
   render(<KartenRaster karten={KARTEN} besitz={() => false} umschalten={() => {}} anzahl={id => (id === "sv08-001" ? 2 : 0)} />);
   expect(await screen.findByText("SSP 001 · 2024")).toBeInTheDocument();
   expect(screen.getByText("~50,00 €")).toBeInTheDocument();
-  expect(screen.getByText("kein Preis")).toBeInTheDocument();
+  expect(screen.getByText("Preis unbekannt")).toBeInTheDocument();
   expect(screen.getByText("2×")).toBeInTheDocument();
   expect(within(screen.getByRole("list")).getByText("SIR")).toHaveAttribute("title", "Selten, besondere Illustration");
   await userEvent.click(screen.getByRole("button", { name: "Preis" }));
@@ -37,7 +37,7 @@ test("Seltenheits-Chips und nur fehlende filtern", async () => {
   await userEvent.click(screen.getByRole("button", { name: "RR" }));
   expect(screen.getAllByRole("listitem")).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: "RR" }));
-  await userEvent.click(screen.getByRole("button", { name: "nur fehlende" }));
+  await userEvent.click(screen.getByRole("button", { name: "Nur fehlende" }));
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
 });
 
@@ -47,7 +47,7 @@ test("Auswählen: alle fehlenden wählen und als vorhanden markieren", async () 
   await userEvent.click(screen.getByRole("button", { name: "Auswählen" }));
   await userEvent.click(screen.getByRole("button", { name: "Karte 002, auswählen oder abwählen" }));
   expect(screen.getByRole("button", { name: "Als vorhanden markieren (1)" })).toBeEnabled();
-  await userEvent.click(screen.getByRole("button", { name: "alle sichtbaren fehlenden wählen (2)" }));
+  await userEvent.click(screen.getByRole("button", { name: "Alle fehlenden auswählen (2)" }));
   await userEvent.click(screen.getByRole("button", { name: "Als vorhanden markieren (2)" }));
   expect(umschalten.mock.calls.map(c => c[0])).toEqual(["sv08-002", "sv08-003"]);
   expect(screen.getByRole("button", { name: "Als vorhanden markieren (0)" })).toBeDisabled();

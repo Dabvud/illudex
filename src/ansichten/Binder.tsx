@@ -1,3 +1,4 @@
+import { Skelett } from "./Skelett";
 import { useEffect, useMemo, useState } from "react";
 import type { BinderSeite, Karte } from "../typen";
 import { bildKlein, ladeAlle } from "../daten/laden";
@@ -164,7 +165,7 @@ function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
             <input type="search" autoFocus value={frage} placeholder="Name, auch mit Nummer: Pikachu 58" onChange={e => setFrage(e.target.value)} />
           </label>
           {ladeFehler && <p className="leise">Kartenliste konnte nicht geladen werden.</p>}
-          {!alle && !ladeFehler && <p className="leise">Karten laden …</p>}
+          {!alle && !ladeFehler && <Skelett />}
           {alle && frage.trim().length >= 2 && !treffer.length && <p className="leise">Keine Treffer.</p>}
           <ul className="binder-treffer" aria-label="Treffer">
             {treffer.map(k => {

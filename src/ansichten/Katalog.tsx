@@ -19,7 +19,7 @@ export function Katalog(props: AnsichtProps) {
   const [aktiv, , Ansicht] = modi.find(([id]) => id === modus) ?? modi[0];
   return <>
     <KartenSuche {...props}>
-      <div className="katalog-filter" role="group" aria-label="Katalog">
+      <div className="katalog-modi" role="group" aria-label="Katalog">
         {modi.map(([id, name]) => <button key={id} aria-pressed={aktiv === id && !ort.q?.trim()}
           onClick={() => gehe({ ...Object.fromEntries(Object.keys(ort).filter(k => k !== "r").map(k => [k, null])), m: id })}>
           {name}

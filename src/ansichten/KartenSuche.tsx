@@ -1,3 +1,4 @@
+import { Skelett } from "./Skelett";
 ﻿import { useEffect, useMemo, useState } from "react";
 import type { Karte, SetInfo } from "../typen";
 import type { TrainerEintrag } from "../../scripts/katalog";
@@ -96,7 +97,7 @@ export function KartenSuche({ s, oeffnen, children }: React.PropsWithChildren<An
     {children}
     {braucht && (fehler ? <p role="alert">Suche gerade nicht verfügbar.</p>
       : frage.length < 2 ? <p className="leise">Mindestens 2 Zeichen eingeben</p>
-      : !daten ? <p className="leise">Lädt …</p>
+      : !daten ? <Skelett />
       : ergebnis && <>
         <div className="katalog-filter" role="group" aria-label="Form">
           {formen.map(f => <button key={f} aria-pressed={(art ?? "alle") === f.toLowerCase()}

@@ -48,3 +48,12 @@
 /* Herz unter der Kachel statt über der Karte */
 .illu-feld .illu-herz { position: static; margin-top: .3em; padding: .3em 0; border: 1px solid var(--linie); border-radius: 8px;
   background: var(--flaeche); color: #e0465a; font-size: 1.1em; line-height: 1; }
+
+/* Gleich hohe Felder in einer Zeile: Herz immer unten bündig */
+.illu-feld { display: flex; flex-direction: column; }
+.illu-feld > button:first-child { flex: 1; align-content: start; }
+.illu-feld .ohne-bild { width: 100%; height: auto; aspect-ratio: 63 / 88; overflow-wrap: anywhere; display: grid; place-items: center; }
+/* Ladeplatzhalter im Kartenformat */
+.illu-feld.skelett { aspect-ratio: 63 / 105; border-radius: 10px; background: var(--flaeche); animation: puls 1.4s ease-in-out infinite; }
+@keyframes puls { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .illu-feld.skelett { animation: none; } }

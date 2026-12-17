@@ -1,3 +1,4 @@
+import { Skelett } from "./Skelett";
 import { useEffect, useMemo, useState } from "react";
 import { kategorien } from "../daten/kategorien";
 import { ladeAlle, ladeJson } from "../daten/laden";
@@ -22,7 +23,7 @@ export function MeineSammlung(props: AnsichtProps) {
       .then(setDaten, () => setFehler(true));
   }, [versuch]);
   if (fehler) return <p role="alert">Sammlung konnte nicht geladen werden. <button onClick={() => setVersuch(v => v + 1)}>Nochmal</button></p>;
-  return daten ? <Uebersicht key={props.name} {...props} daten={daten} /> : <p className="leise">Sammlung lädt …</p>;
+  return daten ? <Uebersicht key={props.name} {...props} daten={daten} /> : <Skelett />;
 }
 
 function Uebersicht({ daten: [alle, sets, illudex], s, oeffnen, name }: AnsichtProps & { daten: Daten }) {

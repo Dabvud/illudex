@@ -1,3 +1,4 @@
+import { Skelett } from "./Skelett";
 import { useEffect, useMemo, useState } from "react";
 import type { Karte } from "../typen";
 import { ladeAlle } from "../daten/laden";
@@ -23,7 +24,7 @@ export function Wunschliste({ s, oeffnen }: AnsichtProps) {
   const karten = useMemo(() => (alle ?? []).filter(k => ids.has(k.id)), [alle, ids]);
 
   if (fehler) return <p className="fehler">Wunschliste konnte nicht geladen werden. <button onClick={() => setVersuch(v => v + 1)}>Nochmal</button></p>;
-  if (!alle) return <p className="leise">Wunschliste wird geladen …</p>;
+  if (!alle) return <Skelett />;
   if (!ids.size) return <p className="leise">Noch keine Wünsche – im Kartendialog ♡ antippen oder im Illudex ♡ nutzen.</p>;
 
   const fehlt = karten.filter(k => !s.hat(k.id));

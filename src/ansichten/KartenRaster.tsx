@@ -106,7 +106,7 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
         <span className="leise">{sichtbar.length} Karten</span>
       </div>
       <div className="raster-filter">
-        <button type="button" className="chip" aria-pressed={nurFehlende} onClick={() => setNurFehlende(n => !n)}>nur fehlende</button>
+        <button type="button" className="chip" aria-pressed={nurFehlende} onClick={() => setNurFehlende(n => !n)}>Nur fehlende</button>
         {labels.length > 1 && (
           <div className="raster-chips" role="group" aria-label="Seltenheiten – keine Auswahl zeigt alle">
             {labels.map(l => <button key={l} type="button" className="chip" aria-pressed={seltenheiten.has(l)} onClick={() => seltenheit(l)}>{l}</button>)}
@@ -117,7 +117,7 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
       {waehlen && (
         <div className="raster-auswahl">
           <button type="button" disabled={!fehlende.length} onClick={() => setAuswahl(a => new Set([...a, ...fehlende.map(k => k.id)]))}>
-            alle sichtbaren fehlenden wählen ({fehlende.length})</button>
+            Alle fehlenden auswählen ({fehlende.length})</button>
           <button type="button" disabled={!auswahl.size} onClick={() => setAuswahl(new Set())}>Auswahl leeren</button>
           <button type="button" className="raster-markieren" disabled={!auswahl.size} onClick={markieren}>Als vorhanden markieren ({auswahl.size})</button>
         </div>
@@ -148,7 +148,7 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
                 <div className="raster-info leise">
                   {[`${set?.kuerzel ?? k.set} ${k.nr}`, set?.erschienen.slice(0, 4)].filter(Boolean).join(" · ")}
                 </div>
-                <div className="raster-preis">{preis(k) === undefined ? "kein Preis" : "~" + euro(preis(k))}</div>
+                <div className="raster-preis">{preis(k) === undefined ? "Preis unbekannt" : "~" + euro(preis(k))}</div>
                 {!waehlen && <KartenAktionen k={k} meins={meins} umschalten={umschalten} gewuenscht={wunsch?.(k.id)} umschaltenWunsch={umschaltenWunsch} />}
               </li>
             );

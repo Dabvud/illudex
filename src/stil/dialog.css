@@ -20,3 +20,9 @@
 .dialog-maerkte .markt small { color: var(--leise); font-size: .78em; }
 .dialog-maerkte .markt.cm { border-color: #2f6fb3; }
 .dialog-maerkte .markt.cm:nth-last-child(3) { grid-column: 1 / -1; }
+
+/* Offenes Fenster: Hintergrund steht still (kein Mitscrollen), Scrollen bleibt im Fenster */
+html:has(dialog[open]) { overflow: hidden; }
+.dialog-karte { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+.dialog-karte::backdrop { backdrop-filter: blur(3px); }
+.dialog-maerkte .dialog-links { min-height: calc(6.4em + .45rem); }

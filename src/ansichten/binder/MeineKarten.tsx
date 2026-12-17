@@ -1,3 +1,4 @@
+import { Skelett } from "../Skelett";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { bildKlein, ladeAlle, ladeJson } from "../../daten/laden";
 import { illudexReihenfolge } from "../../daten/namen";
@@ -138,7 +139,8 @@ export function MeineKarten({ s, oeffnen }: AnsichtProps) {
     </li>;
   }
 
-  if (!alle) return <p className="leise">{fehler ? "Kartenliste konnte nicht geladen werden." : "Karten laden …"}</p>;
+  if (fehler) return <p role="alert">Kartenliste konnte nicht geladen werden.</p>;
+  if (!alle) return <Skelett />;
   return <section className="binder-auto">
     <div className="binder-werkzeug">
       <button aria-pressed={!raster} onClick={() => { setModus("binder"); reset(); }}>Binder</button>
@@ -159,7 +161,7 @@ export function MeineKarten({ s, oeffnen }: AnsichtProps) {
       {formen.map(f => <button key={f} aria-pressed={formFilter === f}
         onClick={() => { setFormFilter(f); reset(); }}>{f}</button>)}
     </div>}
-    <div className="binder-werkzeug">
+    <div className="binder-schalter" role="group" aria-label="Anzeige">
       <label><input type="checkbox" checked={preise === "1"} onChange={e => setPreise(e.target.checked ? "1" : "0")} /> Preise zeigen</label>
       <label><input type="checkbox" checked={bulk === "1"} disabled={!!dex}
         onChange={e => { setBulk(e.target.checked ? "1" : "0"); reset(); }} /> Bulk zeigen (Grundset unter 1 €)</label>

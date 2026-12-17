@@ -1,3 +1,4 @@
+import { Skelett } from "../Skelett";
 import { useEffect, useMemo, useState } from "react";
 import { bildKlein, ladeAlle, ladeJson } from "../../daten/laden";
 import { sucheKarten } from "../../daten/suche";
@@ -15,7 +16,7 @@ export function Listen({ s, oeffnen }: AnsichtProps) {
   const [aktion, setAktion] = useState<"neu" | "umbenennen" | "löschen" | null>(null);
   const [name, setName] = useState("");
   const [frage, setFrage] = useState("");
-  const [alle, setAlle] = useState<Karte[]>([]);
+  const [alle, setAlle] = useState<Karte[] | null>(null);
   const [sets, setSets] = useState<SetInfo[]>([]);
   const [fehler, setFehler] = useState(false);
   usePreisStand();
@@ -25,8 +26,8 @@ export function Listen({ s, oeffnen }: AnsichtProps) {
   }, []);
   useEffect(() => { setAktion(null); setName(""); setFrage(""); }, [id]);
   const neu = !liste || aktion === "neu";
-  const { treffer, mehr } = useMemo(() => sucheKarten(alle, sets, frage), [alle, sets, frage]);
-  const karten = useMemo(() => liste ? alle.filter(k => liste.karten[kartenSchluessel(k.id)]) : [], [alle, liste]);
+  const { treffer, mehr } = useMemo(() => sucheKarten(alle ?? [], sets, frage), [alle, sets, frage]);
+  const karten = useMemo(() => liste && alle ? alle.filter(k => liste.karten[kartenSchluessel(k.id)]) : [], [alle, liste]);
   const eigene = karten.filter(k => s.hat(k.id));
   const wert = eigene.reduce((sum, k) => sum + s.anzahl(k.id) * (preis(k) ?? 0), 0);
   const fehlt = karten.reduce((sum, k) => sum + (s.hat(k.id) ? 0 : preis(k) ?? 0), 0);
@@ -63,7 +64,8 @@ export function Listen({ s, oeffnen }: AnsichtProps) {
       {liste && <button type="button" onClick={() => setAktion(null)}>Abbrechen</button>}
     </form>}
     {fehler && <p role="alert">Kartenliste konnte nicht geladen werden.</p>}
-    {liste && <>
+    {!fehler && !alle && <Skelett />}
+    {liste && alle && <>
       <strong>{liste.name}: {eigene.length}/{karten.length} · Wert ~{euro(wert)}{fehlt > 0 && " · fehlt noch ~" + euro(fehlt)}</strong>
       <div className="binder-suche">
         <label>Karte hinzufügen<input type="search" placeholder="Name, Kürzel oder Nummer" value={frage} onChange={e => setFrage(e.target.value)} /></label>

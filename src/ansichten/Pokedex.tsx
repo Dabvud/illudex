@@ -1,3 +1,4 @@
+import { Skelett } from "./Skelett";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import type { Karte } from "../typen";
 import { ladeAlle } from "../daten/laden";
@@ -46,7 +47,7 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
   }, [alle]);
 
   if (fehler) return <p className="fehler">Pokédex konnte nicht geladen werden. <button onClick={() => setVersuch(v => v + 1)}>Nochmal</button></p>;
-  if (!alle) return <p className="leise">Pokédex wird geladen …</p>;
+  if (!alle) return <Skelett />;
 
   const name = (d: number) => namen[d - 1] ?? `#${d}`;
   if (dex) {
@@ -63,7 +64,7 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
           <button type="button" aria-pressed={mitReihe} onClick={() => setzeOrt({ reihe: mitReihe ? null : "1" })}>
             {mitReihe ? "Nur " + name(dex) : "Ganze Entwicklungsreihe"}</button>
         </div>
-        {mitReihe && !gruppe && <p className="leise">Entwicklungsreihe wird geladen …</p>}
+        {mitReihe && !gruppe && <Skelett />}
         {gruppe && gruppe.length > 1 && (
           <div className="pokedex-chips" role="group" aria-label="Pokémon der Entwicklungsreihe filtern">
             <button type="button" className="chip" aria-pressed={nur === null} onClick={() => setNur(null)}>

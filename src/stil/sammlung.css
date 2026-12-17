@@ -1,7 +1,8 @@
 .sa-felder, .sa-spalten { display: grid; gap: .65rem; margin: 1rem 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 .sa-felder { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sa-felder > * { text-align: left; background: var(--flaeche); border-radius: .7rem; padding: 1rem; overflow-wrap: anywhere; }
-.sa-felder button[aria-pressed=true] { border-color: var(--gruen); }
+.sa-zeile img, .sa-ohne-bild { flex: none; border-radius: 3px; }
+.sa-ohne-bild { width: 40px; height: 56px; background: var(--grund); }
 .sa-felder h3 { margin: 0 0 .4rem; }
 .sa :is(.sa-felder, .sa-zeile, h3) small { display: block; color: var(--leise); margin-top: .25rem; font-weight: normal; }
 .sa-zeile { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .8rem; margin: .4rem 0; background: var(--flaeche); border-radius: .65rem; text-align: left; overflow-wrap: anywhere; }

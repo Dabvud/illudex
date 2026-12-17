@@ -1,3 +1,4 @@
+import { Skelett } from "./Skelett";
 import { useOrt } from "../ort";
 import { useRuecksprung } from "./Sets";
 import { useEffect, useState } from "react";
@@ -32,7 +33,7 @@ export function Katalog({ datei, s, oeffnen }: AnsichtProps & { datei: "trainer.
   }, [datei]);
 
   if (fehler) return <p className="fehler" role="alert">{titel} konnten nicht geladen werden.</p>;
-  if (!liste) return <p className="leise">{titel} werden geladen …</p>;
+  if (!liste) return <Skelett />;
   if (!liste.length) return <p className="leise">Keine {titel} gefunden.</p>;
   if (!auswahl) return (
     <ul className="sets-liste" aria-label={titel}>

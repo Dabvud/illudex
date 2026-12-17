@@ -78,7 +78,11 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
     ladeJson<IlludexEintrag[]>("illudex.json").then(setEintraege, () => setFehler(true));
   }, [versuch]);
   // Normale Karten erst laden, wenn der Schalter an ist (suche.json ist groß)
-  useEffect(() => { if ((basis || dex) && !alle) ladeAlle().then(setAlle, () => s.setFehler("Normale Karten konnten nicht geladen werden")); }, [basis, dex, alle, s]);
+  const [alleFehler, setAlleFehler] = useState(false);
+  useEffect(() => {
+    if ((basis || dex) && !alle && !alleFehler)
+      ladeAlle().then(setAlle, () => { setAlleFehler(true); s.setFehler("Normale Karten konnten nicht geladen werden"); });
+  }, [basis, dex, alle, alleFehler, s]);
   // Zurück aus einem Pokémon: dort weiter, wo es in der Liste steht
   const [zuletzt, setZuletzt] = useState<number | null>(null);
   useEffect(() => {
@@ -111,7 +115,12 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   }, [basis, alle, eintraege, s]);
 
   if (fehler) return <p className="fehler">Illudex konnte nicht geladen werden. <button onClick={() => setVersuch(v => v + 1)}>Nochmal</button></p>;
-  if (!eintraege) return <p className="leise">Illudex lädt …</p>;
+  // Mit Bulk erst zeigen, wenn alles da ist – sonst sortieren sich Felder unter dem Finger neu ein
+  if (!eintraege || (basis && !alle && !alleFehler)) return (
+    <ul className="illu-raster" aria-busy="true" aria-label="Illudex lädt">
+      {Array.from({ length: 9 }, (_, i) => <li key={i} className="illu-feld skelett" />)}
+    </ul>
+  );
 
   const gewaehlt = dex === null ? undefined : liste.find(e => e.dex === dex);
   if (gewaehlt) {
@@ -203,9 +212,9 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
       )}
       {panel === "budget" && (
         <div className="illu-panel" role="group" aria-label="Mit Budget vervollständigen">
-          <label>Budget in € <input type="text" inputMode="decimal" autoComplete="off" value={budgetText} aria-invalid={budget === null}
+          <label>Budget in € <input type="text" inputMode="decimal" autoComplete="off" value={budgetText} aria-invalid={budget === null && budgetText.trim() !== ""}
             onChange={e => { setBudgetText(e.target.value); setAbgewaehlt(new Set()); localStorage.setItem(BUDGET_KEY, e.target.value); }} /></label>
-          {budget === null ? <p className="negativ">Bitte ein gültiges Budget ab 0 € eingeben.</p>
+          {budget === null ? <p className={budgetText.trim() ? "negativ" : "leise"}>{budgetText.trim() ? "Bitte ein gültiges Budget ab 0 € eingeben." : "Budget eingeben – die günstigsten fehlenden Pokémon werden vorgeschlagen."}</p>
             : <p aria-live="polite">{auswahl.length} Pokémon für {euro(auswahlSumme)} (Budget {euro(budget)})</p>}
           <div className="illu-budget-liste" role="group" aria-label="Fehlende Pokémon, günstigste zuerst">
             {kandidaten.map(z => {

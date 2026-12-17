@@ -47,7 +47,7 @@ type Props = {
 
 export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [sets, setSets] = useState<SetInfo[]>([]);
+  const [sets, setSets] = useState<SetInfo[] | null>(null); // null = lädt noch
   const [index, setIndex] = useState(() => liste?.findIndex(k => k.id === karte.id) ?? -1);
   const [kaputt, setKaputt] = useState<string | null>(null);
   const [entfernenFrage, setEntfernenFrage] = useState(false);
@@ -58,7 +58,7 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
   const blaettern = !!liste && index >= 0;
   const k = blaettern ? liste[index] : karte;
   const bild = bildGross(k);
-  const set = sets.find(x => x.teile.includes(k.set));
+  const set = sets?.find(x => x.teile.includes(k.set));
   const ebay = ebayLinks(k);
   const limitless = limitlessLink(k, set?.kuerzel);
   const cent = preis(k), cent30 = preis30(k);
@@ -100,7 +100,8 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
        onClick={e => {
          if (e.ctrlKey || e.metaKey || e.shiftKey || e.button > 0) return;
          e.preventDefault();
-         setzeOrt({ ...Object.fromEntries(Object.keys(ort).map(x => [x, null])), ...ziel });
+         // Ersetzt den Fenster-Eintrag, damit Zurück danach nicht wieder beim Fenster landet
+         setzeOrt({ ...Object.fromEntries(Object.keys(ort).map(x => [x, null])), ...ziel }, !!(history.state as { dialog?: true } | null)?.dialog);
          schliessen();
        }}>{text}</a>
   );
@@ -144,12 +145,13 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
             <p>30-Tage-Schnitt ~{euro(cent30)}{cent !== undefined && <> · <span className={cent > cent30 ? "positiv" : cent < cent30 ? "negativ" : ""}>
               {mitVorzeichen(cent - cent30)}</span></>}</p>
           )}
-          <div className="dialog-links">
+          {/* Erst zeigen, wenn klar ist, ob es Limitless gibt – sonst springt die Anordnung */}
+          <div className="dialog-links" aria-busy={!sets}>{sets && <>
             <a className="markt cm" href={cardmarketLink(k, set?.kuerzel)} target="_blank" rel="noopener" aria-label="Auf Cardmarket suchen"><strong>Cardmarket</strong><small>suchen</small></a>
             {limitless && <a className="markt" href={limitless} target="_blank" rel="noopener" aria-label="Auf Limitless ansehen"><strong>Limitless</strong><small>Preisverlauf</small></a>}
             <a className="markt" href={ebay.verkauft} target="_blank" rel="noopener" aria-label="eBay: Verkauft"><strong>eBay</strong><small>verkauft</small></a>
             <a className="markt" href={ebay.angebote} target="_blank" rel="noopener" aria-label="eBay: Angebote"><strong>eBay</strong><small>Angebote</small></a>
-          </div>
+          </>}</div>
         </section>
 
         {s && !n && (

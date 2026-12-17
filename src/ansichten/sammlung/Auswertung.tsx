@@ -34,7 +34,7 @@ export function Auswertung({ eigene, wert, sets, s, oeffnen }: Props) {
       const bild = bildKlein(k);
       return <button key={k.id} className="sa-zeile" onClick={() => oeffnen(k, karten)}>
         {art === "top" && <b>{i + 1}.</b>}
-        {bild && <img width="40" loading="lazy" src={bild} alt="" />}
+        {bild ? <img width="40" height="56" loading="lazy" src={bild} alt="" /> : <span className="sa-ohne-bild" aria-hidden />}
         <span>{k.name}<small>{k.set} · {k.nr}</small>
           {art === "trend" && trend(k) >= 25 && preis(k)! >= 1000 && <small>Preisspitze – Verkauf prüfen</small>}
         </span>

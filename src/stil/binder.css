@@ -1,9 +1,12 @@
 .binder-wahl, .binder-blatt { display: flex; justify-content: center; gap: .4em; align-items: center; }
 .binder-wahl { margin-bottom: 1em; }
 .binder-wahl button { padding-inline: .5em; }
-.binder-wahl button[aria-pressed=true], .binder-auto button[aria-pressed=true] {
-  background: var(--rot); border-color: #e0545d;
-}
+.binder .binder-seiten button[aria-selected=true] { background: var(--auswahl); border-color: var(--auswahl-rand); color: #fff; font-weight: 600; }
+.binder { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.binder .binder-seiten button { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.binder-schalter { display: grid; padding: 0 .6rem; border-radius: 8px; background: var(--flaeche); }
+.binder-schalter label { display: flex; align-items: center; gap: .4rem; min-height: 40px; }
+.binder-schalter label + label { border-top: 1px solid var(--linie); }
 .binder-auto { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8em; overflow-wrap: anywhere; }
 .binder-auto label, .binder-auto input, .binder-auto button { max-width: 100%; }
 .binder-auto .binder-werkzeug label { display: flex; align-items: center; gap: .3em; min-height: 2.5em; }

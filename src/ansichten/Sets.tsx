@@ -1,3 +1,4 @@
+import { Skelett } from "./Skelett";
 import { useOrt } from "../ort";
 import { euro, preis, usePreisStand } from "../daten/preise";
 import { useEffect, useMemo, useState, useRef } from "react";
@@ -100,7 +101,7 @@ export function Sets(props: AnsichtProps) {
 
   if (offen && !ort.karte) return <SetKarten key={offen.id} set={offen} zurueck={() => gehe({ set: null, filter: null })} {...props} />;
   if (fehler) return <LadeFehler nochmal={() => setVersuch(v => v + 1)} />;
-  if (!sets || (braucht && !alle)) return <p className="leise">Lädt …</p>;
+  if (!sets || (braucht && !alle)) return <Skelett />;
 
   const q = suche.trim().toLowerCase();
   const werte = new Map<string, number>();
@@ -146,7 +147,7 @@ export function Sets(props: AnsichtProps) {
                 <li key={set.id}>
                   <button type="button" className={"sets-eintrag" + (set.anzahl > 0 && eigene >= set.anzahl ? " sets-komplett" : "")}
                           ref={fokus(set.id)} onClick={() => gehe({ set: set.id, karte: null })}>
-                    <span className="sets-logo">{set.logo ? <img src={set.logo} alt="" loading="lazy" /> : null}</span>
+                    <span className="sets-logo">{set.logo ? <img src={set.logo} alt="" loading="lazy" /> : <span className="sets-kuerzel" aria-hidden>{set.kuerzel || set.id}</span>}</span>
                     <strong className="sets-name">{set.name}</strong>
                     <small className="leise">{[set.kuerzel, set.erschienen.slice(0, 4), set.englisch && "nur Englisch"].filter(Boolean).join(" · ")}</small>
                     <span className="sets-zahl">{eigene} / {set.anzahl}</span>
@@ -198,7 +199,7 @@ function SetKarten({ set, zurueck, s, oeffnen }: AnsichtProps & { set: SetInfo; 
         ))}
       </div>
       {fehler ? <LadeFehler text="Set konnte nicht geladen werden" nochmal={() => setVersuch(v => v + 1)} />
-        : !karten ? <p className="leise">Lädt …</p>
+        : !karten ? <Skelett />
         : <KartenRaster karten={sichtbar} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl} oeffnen={oeffnen} />}
     </div>
   );
