@@ -57,9 +57,13 @@ test("Pokémon öffnen: eigene zuerst, dann fehlende günstigste; Abhaken; Zurü
   await userEvent.click(await screen.findByRole("button", { name: "#6 Glurak, im Besitz" }));
   expect(location.search).toContain("dex=6");
   expect(screen.getByText("1/3 Vollbilder")).toBeInTheDocument();
-  const knoepfe = screen.getAllByRole("button", { name: /^Glurak(-ex)? \d+(, im Besitz)?$/ }).map(b => b.getAttribute("aria-label"));
-  expect(knoepfe).toEqual(["Glurak 200, im Besitz", "Glurak 090", "Glurak-ex 223"]);
-  await userEvent.click(screen.getByRole("button", { name: "Glurak-ex 223" }));
+  const knoepfe = screen.getAllByRole("button", { name: /^Glurak(-ex)? \d+(, im Besitz)? ansehen$/ }).map(b => b.getAttribute("aria-label"));
+  expect(knoepfe).toEqual(["Glurak 200, im Besitz ansehen", "Glurak 090 ansehen", "Glurak-ex 223 ansehen"]);
+  // Tippen auf die Karte öffnet sie, ＋ fügt hinzu
+  await userEvent.click(screen.getByRole("button", { name: "Glurak-ex 223 ansehen" }));
+  expect(await screen.findByRole("link", { name: "Auf Cardmarket suchen" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Schließen" }));
+  await userEvent.click(screen.getByRole("button", { name: "Glurak-ex 223 zur Sammlung hinzufügen" }));
   await waitFor(() => expect(screen.getByText("2/3 Vollbilder")).toBeInTheDocument());
   history.back();
   expect(await screen.findByRole("button", { name: "#6 Glurak, im Besitz" })).toBeInTheDocument();

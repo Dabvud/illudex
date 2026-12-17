@@ -35,3 +35,10 @@
   .illu-gross { grid-template-columns: repeat(2, 1fr); }
   .pokedex-liste { grid-template-columns: 1fr 1fr; }
 }
+
+/* Illudex-Kacheln: ＋ und ♡ als große Tippflächen unter der Karte */
+.kachel-aktionen { display: flex; gap: .4em; margin-top: .3em; }
+.kachel-aktionen button { flex: 1; padding: .35em 0; font-size: 1.15em; line-height: 1; background: var(--flaeche); border: 1px solid var(--linie); }
+.kachel-aktionen .kachel-plus.an { background: var(--gruen); border-color: var(--gruen); color: #04230b; font-weight: 700; }
+.kachel-aktionen .herz { color: #e0465a; }
+.kachel-aktionen .herz.an { border-color: #e0465a; }

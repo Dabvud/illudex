@@ -35,17 +35,22 @@ export function Kacheln({ karten, s, oeffnen, gross = false, herz }: {
         const meins = s.hat(k.id), gewuenscht = s.wunsch(k.id), p = preis(k);
         return (
           <li key={k.id} className={"karte" + (meins ? " besitz" : "")}>
-            <button type="button" className="karte-knopf" aria-pressed={meins}
-                    aria-label={`${k.name} ${k.nr}${meins ? ", im Besitz" : ""}`} onClick={() => s.umschalten(k.id)}>
+            {/* Tippen öffnet die Karte (Märkte, Limitless …); Besitz und Wunsch über die Knöpfe darunter */}
+            <button type="button" className="karte-knopf"
+                    aria-label={`${k.name} ${k.nr}${meins ? ", im Besitz" : ""} ansehen`} onClick={() => oeffnen(k, karten)}>
               {bild ? <img src={bild} alt="" loading="lazy" /> : <span className="ohne-bild">Kein Bild</span>}
               {meins && <span className="haken" aria-hidden>✓</span>}
             </button>
             <div className="karte-zeile">
               <span className="karte-name">{k.name} <small>{k.nr}</small></span>
-              {herz(k) && <button type="button" className="herz" aria-pressed={gewuenscht}
+            </div>
+            <div className="kachel-aktionen">
+              <button type="button" className={"kachel-plus" + (meins ? " an" : "")} aria-pressed={meins}
+                aria-label={`${k.name} ${k.nr} ${meins ? "aus der Sammlung nehmen" : "zur Sammlung hinzufügen"}`}
+                onClick={() => s.umschalten(k.id)}>{meins ? "✓" : "＋"}</button>
+              {(herz(k) || gewuenscht) && <button type="button" className={"herz" + (gewuenscht ? " an" : "")} aria-pressed={gewuenscht}
                 aria-label={`${k.name} ${k.nr} ${gewuenscht ? "von der Wunschliste nehmen" : "auf die Wunschliste"}`}
                 onClick={() => s.umschaltenWunsch(k.id)}>{gewuenscht ? "♥" : "♡"}</button>}
-              <button type="button" className="lupe" aria-label={`${k.name} groß ansehen`} onClick={() => oeffnen(k, karten)}>🔍</button>
             </div>
             <span className="karte-preis leise">{meins ? (p === undefined ? "Preis unbekannt" : "~" + euro(p)) : "fehlt" + (p === undefined ? "" : " · ~" + euro(p))}</span>
           </li>

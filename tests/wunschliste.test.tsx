@@ -33,9 +33,9 @@ test("gewünschte Karten, Summe der fehlenden, Besitz markiert, ♥ entfernt", a
   render(<Mit sp={sp} />);
   const zeile = await screen.findByText(/fehlt noch/);
   expect(zeile.textContent!.replace(/ /g, " ")).toBe("2 Karten · fehlt noch ~12,00 € · 1 schon im Besitz (✓)");
-  expect(screen.getByRole("button", { name: "Pikachu-ex 238, im Besitz" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Pikachu-ex 238, im Besitz ansehen" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Bisasam/ })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Glurak 090 von der Wunschliste nehmen" }));
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Glurak 090" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Glurak 090 ansehen" })).toBeNull());
   expect(screen.getByText(/^1 Karte ·/)).toBeInTheDocument();
 });

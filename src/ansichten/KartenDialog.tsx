@@ -137,14 +137,6 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
         <p className="dialog-set">{set ? sprung({ r: "katalog", m: "sets", set: set.id }, setInhalt, "set") : setInhalt}</p>
         <p>{k.selten ?? "Seltenheit unbekannt"}</p>
 
-        {s && !n && (
-          <section className="dialog-gruppe" aria-labelledby="dialog-wunsch-titel">
-            <h3 id="dialog-wunsch-titel">Wunschliste</h3>
-            <button type="button" aria-pressed={s.wunsch(k.id)} onClick={() => s.umschaltenWunsch(k.id)}>
-              {s.wunsch(k.id) ? "♥ Auf der Wunschliste" : "♡ Auf Wunschliste"}</button>
-          </section>
-        )}
-
         <section className="dialog-gruppe dialog-maerkte" aria-labelledby="dialog-markt-titel">
           <h3 id="dialog-markt-titel">Preise &amp; Märkte</h3>
           <p>Cardmarket: {cent === undefined ? "Kein Preis verfügbar" : "~" + euro(cent)}</p>
@@ -159,6 +151,14 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
             <a href={ebay.angebote} target="_blank" rel="noopener">eBay: Angebote</a>
           </div>
         </section>
+
+        {s && !n && (
+          <section className="dialog-gruppe" aria-labelledby="dialog-wunsch-titel">
+            <h3 id="dialog-wunsch-titel">Wunschliste</h3>
+            <button type="button" aria-pressed={s.wunsch(k.id)} onClick={() => s.umschaltenWunsch(k.id)}>
+              {s.wunsch(k.id) ? "♥ Auf der Wunschliste" : "♡ Auf Wunschliste"}</button>
+          </section>
+        )}
 
         <section className="dialog-gruppe" aria-labelledby="dialog-sprung-titel">
           <h3 id="dialog-sprung-titel">Springen zu</h3>

@@ -98,6 +98,23 @@ for (const [unter, haupt] of Object.entries(UNTERSETS)) {
 const kacheln = sets.filter(s => !s.pocket && !(s.info.id in UNTERSETS) && s.info.anzahl > 0);
 const englischeIds = new Set(nurEnglisch.map(s => s.id));
 
+// Fehlende Bilder wie Bisasaldo: erst das englische Bild derselben Karte, dann Ersatzpfade der Galerien (sammlung.BILDPFAD)
+const BILDPFAD: Record<string, string> = { swsh9tg: "swsh/swsh9", swsh10tg: "swsh/swsh10", swsh11tg: "swsh/swsh11",
+  swsh12tg: "swsh/swsh12", "swsh12.5gg": "swsh/swsh12.5", "swsh4.5sv": "swsh/swsh4.5", sma: "sm/sma" };
+const ohneBild = sets.filter(s => !s.pocket && s.karten.some(k => !k.bild));
+await parallel(ohneBild, async s => {
+  for (const teil of new Set(s.karten.filter(k => !k.bild).map(k => k.set))) {
+    let en = new Map<string, string>();
+    try {
+      en = new Map((await abruf<{ cards: { id: string; image?: string }[] }>(`en/sets/${teil}`)).cards
+        .filter(k => k.image).map(k => [k.id, k.image!]));
+    } catch { /* Set gibt es englisch nicht */ }
+    for (const k of s.karten) if (!k.bild && k.set === teil)
+      k.bild = en.get(k.id) ?? (BILDPFAD[teil] ? `https://assets.tcgdex.net/en/${BILDPFAD[teil]}/${k.nr}` : null);
+  }
+});
+console.log(`Ohne Bild: ${suche.length ? sets.flatMap(s => s.karten).filter(k => !k.bild).length : 0}`);
+
 // Details je Karte (Seltenheit, Pokédex, Cardmarket-Preis) – TCGdex hat dafür keine Sammelabfrage.
 type Detail = { rarity?: string; dexId?: number[]; pricing?: { cardmarket?: Record<string, number | null> } };
 const cent = (cm: Record<string, number | null> | undefined, feld: string) => {
