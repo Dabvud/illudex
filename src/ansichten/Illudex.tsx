@@ -8,6 +8,7 @@ import { useOrt } from "../ort";
 import type { AnsichtProps } from "./props";
 import "../stil/pokedex.css";
 import { KartenAktionen } from "./KartenAktionen";
+import namen from "../daten/pokemon_namen.json" with { type: "json" };
 
 const FILTER = ["Alle", "Fehlende", "Eigene"] as const;
 const BASIS_KEY = "illudex.basis", BUDGET_KEY = "illudex.budget";
@@ -63,7 +64,8 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   const [versuch, setVersuch] = useState(0);
   const [text, setText] = useState("");
   const [filter, setFilter] = useState<(typeof FILTER)[number]>("Alle");
-  const [basis, setBasis] = useState(() => localStorage.getItem(BASIS_KEY) === "1");
+  // Bulk (normale Karten für Pokémon ohne Vollbild) ist an, bis man es ausschaltet
+  const [basis, setBasis] = useState(() => localStorage.getItem(BASIS_KEY) !== "0");
   const [alle, setAlle] = useState<Karte[] | null>(null);
   const [panel, setPanel] = useState<"alle" | "budget" | null>(null);
   const [budgetText, setBudgetText] = useState(() => localStorage.getItem(BUDGET_KEY) ?? "");
@@ -84,11 +86,19 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
     else if (zuletzt) document.querySelector(`[data-dex="${zuletzt}"]`)?.scrollIntoView?.({ block: "center" });
   }, [dex]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const zeilen = useMemo(() => (eintraege ?? []).map(e => {
+  // Mit Bulk: Pokémon ohne jede Vollbild-Karte bekommen ein Feld mit ihren normalen Karten (Bisasaldo: „nur normale Karten“)
+  const liste = useMemo<(IlludexEintrag & { bulk?: true })[]>(() => {
+    if (!eintraege || !basis || !alle) return eintraege ?? [];
+    const da = new Set(eintraege.map(e => e.dex)), m = new Map<number, Karte[]>();
+    for (const k of alle) for (const d of k.dex ?? []) if (!da.has(d) && d <= namen.length) m.set(d, [...(m.get(d) ?? []), k]);
+    return [...eintraege, ...[...m].map(([d, karten]) => ({ dex: d, name: namen[d - 1], karten, bulk: true as const }))]
+      .sort((a, b) => a.dex - b.dex);
+  }, [eintraege, basis, alle]);
+  const zeilen = useMemo(() => liste.map(e => {
     const eigene = e.karten.filter(k => s.hat(k.id));
     const ab = eigene.length ? undefined : guenstigste(e.karten);
     return { e, eigene, ab, titel: [...eigene].sort((a, b) => preisOder(b, -1) - preisOder(a, -1))[0] };
-  }), [eintraege, s]);
+  }), [liste, s]);
   // Eigene normale Karten je Pokémon (nicht schon als Vollbild im Illudex), wertvollste vorn
   const normale = useMemo(() => {
     const m = new Map<number, Karte[]>();
@@ -103,7 +113,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   if (fehler) return <p className="fehler">Illudex konnte nicht geladen werden. <button onClick={() => setVersuch(v => v + 1)}>Nochmal</button></p>;
   if (!eintraege) return <p className="leise">Illudex lädt …</p>;
 
-  const gewaehlt = dex === null ? undefined : eintraege.find(e => e.dex === dex);
+  const gewaehlt = dex === null ? undefined : liste.find(e => e.dex === dex);
   if (gewaehlt) {
     const n = gewaehlt.karten.filter(k => s.hat(k.id)).length;
     // eigene zuerst (wertvollste vorn), dann fehlende günstigste zuerst, ohne Preis ans Ende
@@ -120,15 +130,15 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
         <div className="illu-kopf">
           <button type="button" onClick={() => setzeOrt({ dex: null })}>← Zurück zum Illudex</button>
           <h2>{dexText(gewaehlt.dex)} {gewaehlt.name}</h2>
-          <span className="leise">{n}/{gewaehlt.karten.length} Vollbilder</span>
+          <span className="leise">{n}/{gewaehlt.karten.length} {gewaehlt.bulk ? "Karten" : "Vollbilder"}</span>
           <button type="button" onClick={() => setzeOrt({ r: "katalog", m: "pokedex", dex: String(gewaehlt.dex), reihe: null })}>Im Katalog zeigen</button>
         </div>
         <p className="leise">Wert ~{euro(summe(karten.filter(k => s.hat(k.id))))}
           {fehlt.some(k => preis(k) !== undefined) && ` · fehlt noch ~${euro(fehlt.reduce((x, k) => x + (preis(k) ?? 0), 0))}`}</p>
-        <h3>Vollbilder ({karten.length})</h3>
+        <h3>{gewaehlt.bulk ? "Keine Vollbild-Karte – normale Karten" : "Vollbilder"} ({karten.length})</h3>
         <Kacheln karten={karten} s={s} oeffnen={oeffnen} gross herz={k => !s.hat(k.id)} />
-        <h3>Weitere Karten {alle ? `(${weitere.filter(k => s.hat(k.id)).length}/${weitere.length})` : ""}</h3>
-        {alle ? <Kacheln karten={weitere} s={s} oeffnen={oeffnen} herz={k => !s.hat(k.id)} /> : <p className="leise">Karten laden …</p>}
+        {!gewaehlt.bulk && <><h3>Weitere Karten {alle ? `(${weitere.filter(k => s.hat(k.id)).length}/${weitere.length})` : ""}</h3>
+        {alle ? <Kacheln karten={weitere} s={s} oeffnen={oeffnen} herz={k => !s.hat(k.id)} /> : <p className="leise">Karten laden …</p>}</>}
       </section>
     );
   }
@@ -172,7 +182,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
           {GENERATIONEN.map(([von, bis], i) => <option key={i} value={i + 1}>Gen {i + 1} ({von}–{bis}){genText(i + 1)}</option>)}
         </select>
         <label><input type="checkbox" checked={basis}
-          onChange={e => { setBasis(e.target.checked); localStorage.setItem(BASIS_KEY, e.target.checked ? "1" : "0"); }} /> Ohne Vollbild-Karte: normale Karten zeigen</label>
+          onChange={e => { setBasis(e.target.checked); localStorage.setItem(BASIS_KEY, e.target.checked ? "1" : "0"); }} /> Bulk zeigen (Pokémon ohne Vollbild mit normaler Karte)</label>
       </div>
       <p className="illu-werte">{besitz.length}/{inGeneration.length} Pokémon · {kartenText(eigeneKarten.size)} · Wert ~{euro(wert)}</p>
       <div className="illu-aktionen">
@@ -218,18 +228,21 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
       )}
       <ul className="illu-raster">
         {sichtbar.map(({ e, eigene, ab, titel }) => {
+          const bulk = "bulk" in e;
           const normal = eigene.length ? undefined : normale.get(e.dex)?.[0];
           const bildKarte = titel ?? normal ?? e.karten[0];
           const bild = bildKarte && bildKlein(bildKarte);
           const zusatz = normale.get(e.dex)?.length ?? 0;
           const preisZeile = eigene.length ? "" : ab ? (normal ? "Vollbild ab ~" : "fehlt · ab ~") + euro(preis(ab)) : normal ? "" : "fehlt";
+          const bulkText = bulk ? "nur Bulk" : "";
           return (
-            <li key={e.dex} data-dex={e.dex} className={"illu-feld" + (eigene.length ? " besitz" : normal ? " normal" : "")}>
+            <li key={e.dex} data-dex={e.dex} className={"illu-feld" + (eigene.length ? " besitz" : normal ? " normal" : "") + (bulk ? " bulk" : "")}>
               <button type="button" onClick={() => setzeOrt({ dex: String(e.dex) })}
                       aria-label={`#${e.dex} ${e.name}${eigene.length ? ", im Besitz" : normal ? ", normale Karte vorhanden" : ""}`}>
                 {bild ? <img src={bild} alt="" loading="lazy" /> : <span className="ohne-bild">{e.name}</span>}
                 <span className="illu-name"><small>{dexText(e.dex)}</small> {e.name}</span>
                 <small className="illu-info">{eigene.length}/{e.karten.length}{zusatz ? ` · ${kartenText(eigene.length + zusatz)}` : ""}</small>
+                {bulkText && <small className="normale-karte">{bulkText}</small>}
                 {normal && <small className="normale-karte">{normal.bild?.includes("/en/") ? "nur auf Englisch" : "normale Karte"}</small>}
                 {preisZeile && <small className="illu-info">{preisZeile}</small>}
               </button>

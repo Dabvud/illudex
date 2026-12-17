@@ -10,13 +10,19 @@ input, select { font: inherit; color: inherit; background: var(--flaeche); borde
 .anmeldung { max-width: 360px; margin: 12vh auto; padding: 1em; text-align: center; display: grid; gap: .8em; justify-items: center; }
 .anmeldung form { display: grid; gap: .6em; width: 100%; }
 .anmeldung label { display: grid; gap: .3em; text-align: left; }
-.app { max-width: 1200px; margin: 0 auto; padding-bottom: 3em; }
+.app { max-width: 1200px; margin: 0 auto; padding-bottom: calc(5.5em + env(safe-area-inset-bottom)); }
 .kopf { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: .5em .7em;
   background: linear-gradient(var(--rot), #8f1219); border-bottom: 2px solid #5a0a0f; }
-/* 4 Reiter + Name müssen in 375 px passen; zur Not seitlich schiebbar statt die Seite zu verbreitern */
-.reiter { display: flex; gap: .15em; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.reiter button { background: transparent; border-color: transparent; padding: .45em .45em; white-space: nowrap; font-size: .92em; }
-.reiter button[aria-current="page"] { background: rgba(0,0,0,.3); border-color: rgba(255,255,255,.3); }
+/* Navigation unten: vier große Daumenflächen, über der Home-Leiste des iPhones */
+.reiter { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(4, 1fr); gap: .3em;
+  padding: .4em .4em calc(.4em + env(safe-area-inset-bottom)); background: linear-gradient(#8f1219, var(--rot)); border-top: 2px solid #5a0a0f;
+  box-shadow: 0 -4px 14px rgba(0,0,0,.4); }
+.reiter button { display: grid; justify-items: center; gap: .15em; min-height: 3.9em; padding: .35em .2em; background: transparent;
+  border: 1px solid transparent; border-radius: 12px; font-size: .95em; font-weight: 600; white-space: nowrap; }
+.reiter-symbol { font-size: 1.5em; line-height: 1; }
+.reiter button[aria-current="page"] { background: rgba(0,0,0,.3); border-color: rgba(255,255,255,.35); }
+.kopf-titel { flex: 1; min-width: 0; font-weight: 700; font-size: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kopf-titel small { font-weight: 400; font-size: .7em; opacity: .8; margin-left: .3em; }
 .abmelden { background: rgba(0,0,0,.25); border: none; font-size: .95em; padding: .45em .6em; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
 .kopf { gap: .4em; padding: .5em .5em; }
 .kopf > img { flex-shrink: 0; }

@@ -36,7 +36,7 @@ test("grün nur bei Besitz, Stand mit Karten und Wert, keine Set-Datei beim Star
   expect(glurak.closest("li")).toHaveClass("besitz");
   expect(screen.getByRole("button", { name: "#25 Pikachu" }).closest("li")).not.toHaveClass("besitz");
   expect(euroText(screen.getByText(/Pokémon ·/).textContent!)).toBe("1/2 Pokémon · 1 Karte · Wert ~12,00 €");
-  expect(abrufe.some(u => u.includes("/set/") || u.includes("suche.json"))).toBe(false);
+  expect(abrufe.some(u => u.includes("/set/"))).toBe(false);
 });
 
 test("Suche nach Name und Nummer, Akzente egal", async () => {
@@ -140,11 +140,24 @@ test("Schalter: normale Karte bzw. nur auf Englisch, wenn kein Vollbild", async 
   const sp = speicherImSpeicher();
   await sp.setzeBesitz("max", "base1-58", true);
   render(<App speicherFabrik={async () => sp} />);
-  await userEvent.click(await screen.findByRole("checkbox", { name: "Ohne Vollbild-Karte: normale Karten zeigen" }));
+  expect(await screen.findByRole("checkbox", { name: /^Bulk zeigen/ })).toBeChecked();
   const pikachu = await screen.findByRole("button", { name: "#25 Pikachu, normale Karte vorhanden" });
   expect(within(pikachu).getByText("nur auf Englisch")).toBeInTheDocument();
   expect(euroText(within(pikachu).getByText(/Vollbild ab/).textContent!)).toBe("Vollbild ab ~3,00 €");
-  expect(localStorage.getItem("illudex.basis")).toBe("1");
+});
+
+test("Bulk: Pokémon ohne Vollbild bekommt ein Feld mit normaler Karte, Schalter blendet es aus", async () => {
+  ALLE.push({ id: "base1-44", nr: "44", name: "Bisasam", bild: "https://assets.tcgdex.net/en/base/base1/44", set: "base1", dex: [1], cent: 50 } as never);
+  render(<App speicherFabrik={async () => speicherImSpeicher()} />);
+  const bisasam = await screen.findByRole("button", { name: "#1 Bisasam" });
+  expect(within(bisasam).getByText("nur Bulk")).toBeInTheDocument();
+  await userEvent.click(bisasam);
+  await userEvent.click(await screen.findByRole("button", { name: "Bisasam 44 zur Sammlung hinzufügen" }));
+  await userEvent.click(screen.getByRole("button", { name: "← Zurück zum Illudex" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: /^Bulk zeigen/ }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: /#1 Bisasam/ })).toBeNull());
+  expect(localStorage.getItem("illudex.basis")).toBe("0");
+  ALLE.pop();
 });
 
 test("Gen-Grenzen", async () => {

@@ -13,6 +13,7 @@ import { KartenDialog } from "./ansichten/KartenDialog";
 // Reiter wie die Bereiche in Bisasaldo; der aktive steht in der Adresse (?r=…)
 const REITER = ["Illudex", "Katalog", "Sammlung", "Binder"] as const;
 type Reiter = (typeof REITER)[number];
+const SYMBOL: Record<Reiter, string> = { Illudex: "✦", Katalog: "🗂", Sammlung: "★", Binder: "📒" };
 const NAME_KEY = "illudex.name";
 
 export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: () => Promise<Speicher> }) {
@@ -40,11 +41,7 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
     <div className="app">
       <header className="kopf">
         <img src={import.meta.env.BASE_URL + "logo.svg"} alt="" width={32} height={32} />
-        <nav className="reiter" aria-label="Bereiche">
-          {REITER.map(r => (
-            <button key={r} type="button" aria-current={r === reiter ? "page" : undefined} onClick={() => setReiter(r)}>{r}</button>
-          ))}
-        </nav>
+        <span className="kopf-titel">Illudex <small>{name}</small></span>
         <button type="button" className="abmelden" onClick={() => { localStorage.removeItem(NAME_KEY); setName(""); }}
                 title={`Abmelden (${name})`} aria-label={`Abmelden (${name})`}>⎋</button>
       </header>
@@ -56,6 +53,13 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
           : reiter === "Sammlung" ? <MeineSammlung {...props} />
           : <Binder {...props} />}
       </main>
+      {/* Große Navigation unten, mit dem Daumen erreichbar */}
+      <nav className="reiter" aria-label="Bereiche">
+        {REITER.map(r => (
+          <button key={r} type="button" aria-current={r === reiter ? "page" : undefined} onClick={() => setReiter(r)}>
+            <span className="reiter-symbol" aria-hidden="true">{SYMBOL[r]}</span>{r}</button>
+        ))}
+      </nav>
       {dialog && <KartenDialog karte={dialog.karte} liste={dialog.liste} schliessen={() => setDialog(null)} s={s} speicher={speicher} name={name} />}
     </div>
   );
