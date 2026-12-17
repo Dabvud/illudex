@@ -145,10 +145,10 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
               {mitVorzeichen(cent - cent30)}</span></>}</p>
           )}
           <div className="dialog-links">
-            <a href={cardmarketLink(k, set?.kuerzel)} target="_blank" rel="noopener">Auf Cardmarket suchen</a>
-            {limitless && <a href={limitless} target="_blank" rel="noopener">Auf Limitless ansehen</a>}
-            <a href={ebay.verkauft} target="_blank" rel="noopener">eBay: Verkauft</a>
-            <a href={ebay.angebote} target="_blank" rel="noopener">eBay: Angebote</a>
+            <a className="markt cm" href={cardmarketLink(k, set?.kuerzel)} target="_blank" rel="noopener" aria-label="Auf Cardmarket suchen"><strong>Cardmarket</strong><small>suchen</small></a>
+            {limitless && <a className="markt" href={limitless} target="_blank" rel="noopener" aria-label="Auf Limitless ansehen"><strong>Limitless</strong><small>Preisverlauf</small></a>}
+            <a className="markt" href={ebay.verkauft} target="_blank" rel="noopener" aria-label="eBay: Verkauft"><strong>eBay</strong><small>verkauft</small></a>
+            <a className="markt" href={ebay.angebote} target="_blank" rel="noopener" aria-label="eBay: Angebote"><strong>eBay</strong><small>Angebote</small></a>
           </div>
         </section>
 

@@ -12,3 +12,11 @@
 .dialog-seite select { max-width: 60vw; }
 .positiv { color: var(--gruen); }
 .negativ { color: #ff7b72; }
+
+/* Märkte als gleich große Kacheln im 2er-Raster; ohne Limitless nimmt Cardmarket die ganze Breite */
+.dialog-maerkte .dialog-links { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; width: 100%; }
+.dialog-maerkte .markt { display: grid; place-items: center; gap: .1em; min-height: 3.2em; padding: .45em .3em; border-radius: 10px;
+  background: var(--flaeche); border: 1px solid var(--linie); font-size: 1em; line-height: 1.15; }
+.dialog-maerkte .markt small { color: var(--leise); font-size: .78em; }
+.dialog-maerkte .markt.cm { border-color: #2f6fb3; }
+.dialog-maerkte .markt.cm:nth-last-child(3) { grid-column: 1 / -1; }
