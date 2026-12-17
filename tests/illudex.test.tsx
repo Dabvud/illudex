@@ -80,7 +80,7 @@ test("Im Katalog zeigen springt in den Pokédex", async () => {
 test("Firebase nicht erreichbar: Meldung, Karten trotzdem da", async () => {
   render(<App speicherFabrik={() => Promise.reject(new Error("offline"))} />);
   expect(await screen.findByRole("button", { name: "#6 Glurak" })).toBeInTheDocument();
-  expect(screen.getByRole("alert")).toHaveTextContent("Speichern gerade nicht möglich");
+  expect(screen.getByRole("alert")).toHaveTextContent("Änderungen gelten nur bis zum Neuladen");
 });
 
 test("Generation in der Adresse, Stand je Gen im Auswahlfeld", async () => {
@@ -177,4 +177,17 @@ test("Fenster: Hintergrund bleibt beim Ändern ruhig, Zurück schließt erst das
   await waitFor(() => expect(screen.queryByRole("button", { name: "Schließen" })).toBeNull());
   expect(location.search).toBe(vorher);
   expect(await screen.findByRole("button", { name: "Glurak-ex 223 aus der Sammlung nehmen" })).toBeInTheDocument();
+});
+
+test("＋ zeigt Rückmeldung mit Rückgängig, das den alten Stand wiederherstellt", async () => {
+  const sp = speicherImSpeicher();
+  await sp.setze("max", ["besitz", "sv01-200"], 3);
+  render(<App speicherFabrik={async () => sp} />);
+  await userEvent.click(await screen.findByRole("button", { name: "#6 Glurak, im Besitz" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Glurak 200 aus der Sammlung nehmen" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("Glurak aus der Sammlung genommen (3 Exemplare)");
+  await userEvent.click(screen.getByRole("button", { name: "Rückgängig" }));
+  expect(await screen.findByRole("button", { name: "Glurak 200 aus der Sammlung nehmen" })).toBeInTheDocument();
+  let stand: unknown; sp.beobachte("max", s => { stand = s.besitz["sv01-200"]; }, () => {});
+  await waitFor(() => expect(stand).toBe(3));
 });

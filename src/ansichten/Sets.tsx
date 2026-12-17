@@ -1,5 +1,5 @@
 import { Skelett } from "./Skelett";
-import { useOrt } from "../ort";
+import { tiefe, useOrt } from "../ort";
 import { euro, preis, usePreisStand } from "../daten/preise";
 import { useEffect, useMemo, useState, useRef } from "react";
 import type { Karte, SetInfo } from "../typen";
@@ -99,7 +99,7 @@ export function Sets(props: AnsichtProps) {
 
   const zahl = useMemo(() => zaehleJeSet(sets ?? [], props.s.sammlung.besitz), [sets, props.s.sammlung.besitz]);
 
-  if (offen && !ort.karte) return <SetKarten key={offen.id} set={offen} zurueck={() => gehe({ set: null, filter: null })} {...props} />;
+  if (offen && !ort.karte) return <SetKarten key={offen.id} set={offen} zurueck={() => tiefe() > 0 ? history.back() : gehe({ set: null, filter: null })} {...props} />;
   if (fehler) return <LadeFehler nochmal={() => setVersuch(v => v + 1)} />;
   if (!sets || (braucht && !alle)) return <Skelett />;
 
@@ -129,7 +129,8 @@ export function Sets(props: AnsichtProps) {
 
   return (
     <div className="sets">
-      <input type="search" className="sets-suche" placeholder="Set oder Kürzel suchen …" aria-label="Set suchen"
+      <input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          className="sets-suche" placeholder="Set oder Kürzel suchen …" aria-label="Set suchen"
              value={suche} onChange={e => gehe({ setsuche: e.target.value || null }, !!suche)} />
       {ort.karte && !ziel && <p role="alert">Karte nicht gefunden.</p>}
       <div className="katalog-filter">
@@ -139,7 +140,10 @@ export function Sets(props: AnsichtProps) {
         </select>
         <label><input type="checkbox" checked={!!ort.meine} onChange={e => gehe({ meine: e.target.checked ? "1" : null })} /> Nur meine Sets</label>
       </div>
-      {!liste.length && <p className="leise">Kein Set gefunden.</p>}
+      {!liste.length && (q || ort.meine ? <>
+        <p className="leise">Keine Karten für diese Filter.</p>
+        <button type="button" onClick={() => gehe({ setsuche: null, meine: null }, true)}>Filter zurücksetzen</button>
+      </> : <p className="leise">Kein Set gefunden.</p>)}
       <ul className="sets-liste">
             {liste.map(set => {
               const eigene = zahl.get(set.id) ?? 0;
@@ -195,12 +199,13 @@ function SetKarten({ set, zurueck, s, oeffnen }: AnsichtProps & { set: SetInfo; 
       {karten && <SetWert karten={karten} set={set} hat={s.hat} />}
       <div className="sets-filter" role="group" aria-label="Filter">
         {FILTER.map(f => (
-          <button key={f} type="button" aria-pressed={f === filter} onClick={() => gehe({ filter: f })}>{f}</button>
+          <button key={f} type="button" aria-pressed={f === filter} onClick={() => gehe({ filter: f }, true)}>{f}</button>
         ))}
       </div>
       {fehler ? <LadeFehler text="Set konnte nicht geladen werden" nochmal={() => setVersuch(v => v + 1)} />
         : !karten ? <Skelett />
-        : <KartenRaster karten={sichtbar} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl} oeffnen={oeffnen} />}
+        : <KartenRaster ohneFehlendeFilter setFilterZurueck={filter === "Alle" ? undefined : () => gehe({ filter: null }, true)}
+            karten={sichtbar} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl} oeffnen={oeffnen} />}
     </div>
   );
 }

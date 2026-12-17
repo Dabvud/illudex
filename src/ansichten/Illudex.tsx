@@ -4,7 +4,7 @@ import { bildGross, bildKlein, ladeAlle, ladeJson } from "../daten/laden";
 import { euro, preis, usePreisStand } from "../daten/preise";
 import { GENERATIONEN, dexText, inGen, kartenText, suchtext } from "../daten/reihe";
 import { kartenSchluessel } from "../sammlung/schluessel";
-import { useOrt } from "../ort";
+import { tiefe, useOrt } from "../ort";
 import type { AnsichtProps } from "./props";
 import "../stil/pokedex.css";
 import { KartenAktionen } from "./KartenAktionen";
@@ -137,7 +137,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
     return (
       <section>
         <div className="illu-kopf">
-          <button type="button" onClick={() => setzeOrt({ dex: null })}>← Zurück zum Illudex</button>
+          <button type="button" onClick={() => (tiefe() ? history.back() : setzeOrt({ dex: null }))}>← Zurück zum Illudex</button>
           <h2>{dexText(gewaehlt.dex)} {gewaehlt.name}</h2>
           <span className="leise">{n}/{gewaehlt.karten.length} {gewaehlt.bulk ? "Karten" : "Vollbilder"}</span>
           <button type="button" onClick={() => setzeOrt({ r: "katalog", m: "pokedex", dex: String(gewaehlt.dex), reihe: null })}>Im Katalog zeigen</button>
@@ -166,13 +166,17 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   const kandidaten = [...mitPreis].sort((a, b) => preis(a.ab!)! - preis(b.ab!)! || a.e.dex - b.e.dex);
   const budget = centAus(budgetText);
   // Günstigste zuerst, solange das Budget reicht (zu teure überspringen, wie Bisasaldo); Haken lassen sich abwählen
+  // Abgewählte zählen nicht; dieselbe Karte für zwei Pokémon (z. B. Tag-Team) nur einmal bezahlen
   let rest = budget ?? 0;
+  const gekauft = new Set<string>();
   const auswahl = budget === null ? [] : kandidaten.filter(z => {
+    if (abgewaehlt.has(z.e.dex)) return false;
+    if (gekauft.has(z.ab!.id)) return true;
     if (preis(z.ab!)! > rest) return false;
-    rest -= preis(z.ab!)!;
-    return !abgewaehlt.has(z.e.dex);
+    rest -= preis(z.ab!)!; gekauft.add(z.ab!.id);
+    return true;
   });
-  const auswahlSumme = auswahl.reduce((x, z) => x + preis(z.ab!)!, 0);
+  const auswahlSumme = [...new Map(auswahl.map(z => [z.ab!.id, preis(z.ab!)!])).values()].reduce((x, p) => x + p, 0);
   const wuenschen = (ids: string[]) => { for (const id of ids) if (!s.wunsch(id)) s.setze(["wunsch", kartenSchluessel(id)], true); setPanel(null); };
   const genText = (i: number) => {
     const g = zeilen.filter(z => inGen(z.e.dex, i));
@@ -182,7 +186,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   return (
     <section>
       <div className="illu-leiste">
-        <input type="search" placeholder="Pokémon oder Nummer" aria-label="Pokémon suchen" value={text} onChange={e => setText(e.target.value)} />
+        <input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Pokémon oder Nummer" aria-label="Pokémon suchen" value={text} onChange={e => setText(e.target.value)} />
         <div role="group" aria-label="Filter">
           {FILTER.map(f => <button key={f} type="button" aria-pressed={f === filter} onClick={() => setFilter(f)}>{f}</button>)}
         </div>
@@ -195,7 +199,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
       </div>
       <p className="illu-werte">{besitz.length}/{inGeneration.length} Pokémon · {kartenText(eigeneKarten.size)} · Wert ~{euro(wert)}</p>
       <div className="illu-aktionen">
-        <span className="leise">Fehlen {fehlend.length} · günstigst zusammen ~{euro(mitPreis.reduce((x, z) => x + preis(z.ab!)!, 0))}
+        <span className="leise">Fehlen {fehlend.length} · günstigst zusammen ~{euro([...new Map(mitPreis.map(z => [z.ab!.id, preis(z.ab!)!])).values()].reduce((x, p) => x + p, 0))}
           {fehlend.length > mitPreis.length && ` · ${fehlend.length - mitPreis.length} ohne Preis`}</span>
         {wunschIds.length > 0 && <button type="button" onClick={() => setPanel(p => (p === "alle" ? null : "alle"))}>
           Alle fehlenden{generation ? " dieser Generation" : ""} wünschen ({wunschIds.length})</button>}

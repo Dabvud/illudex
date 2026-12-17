@@ -8,10 +8,12 @@ export const FEHLER_SPEICHERN = "Speichern gerade nicht möglich";
 export function useSammlung(speicher: Speicher | null, name: string) {
   const [sammlung, setSammlung] = useState<Sammlung>(leer);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [geladen, setGeladen] = useState(false); // erster Stand da (oder Fehler) – vorher nicht „leere Sammlung“ zeigen
   useEffect(() => {
-    setSammlung(leer());
+    setSammlung(leer()); setGeladen(false);
     if (!speicher || !name) return;
-    return speicher.beobachte(name, s => { setSammlung(s); setFehler(null); }, () => setFehler(FEHLER_SPEICHERN));
+    return speicher.beobachte(name, s => { setSammlung(s); setFehler(null); setGeladen(true); },
+      () => { setFehler(FEHLER_SPEICHERN); setGeladen(true); });
   }, [speicher, name]);
   const hat = useCallback((id: string) => Boolean(sammlung.besitz[kartenSchluessel(id)]), [sammlung]);
   const umschalten = useCallback((id: string) => {
@@ -33,5 +35,5 @@ export function useSammlung(speicher: Speicher | null, name: string) {
   }, [speicher, name, sammlung, melden]);
   /** Rohes Schreiben (Listen usw.), Fehler landen in der Meldung. */
   const setze = useCallback((teile: string[], wert: unknown) => melden(speicher?.setze(name, teile, wert)), [speicher, name, melden]);
-  return { sammlung, fehler, hat, umschalten, setFehler, anzahl, setzeAnzahl, wunsch, umschaltenWunsch, setze };
+  return { sammlung, fehler, geladen, hat, umschalten, setFehler, anzahl, setzeAnzahl, wunsch, umschaltenWunsch, setze };
 }

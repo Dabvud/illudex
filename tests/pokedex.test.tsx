@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Pokedex } from "../src/ansichten/Pokedex";
 import { leerePuffer } from "../src/daten/laden";
@@ -15,7 +15,6 @@ function Mit({ sp }: { sp: Speicher }) {
   const s = useSammlung(sp, "max");
   return <Pokedex name="max" speicher={sp} s={s} oeffnen={() => {}} />;
 }
-// Rollenabfragen über 1025 Zeilen sind in jsdom sehr langsam: Zeilen direkt holen
 const zeile = (dex: number) => document.querySelector<HTMLButtonElement>(`[data-pokemon="${dex}"]`);
 const liste = () => screen.findByText(/^\d+ Pokémon$/);
 
@@ -36,6 +35,14 @@ test("Liste 1–1025 mit Sprite, Kartenzahl, ✓ und Stand je Gen", async () => 
   await sp.setzeBesitz("max", "sv01-001", true);
   render(<Mit sp={sp} />);
   expect(await liste()).toHaveTextContent("1025 Pokémon");
+  expect(document.querySelectorAll("[data-pokemon]")).toHaveLength(120);
+  await userEvent.click(screen.getByText("Mehr zeigen (noch 905)"));
+  expect(document.querySelectorAll("[data-pokemon]")).toHaveLength(240);
+  await userEvent.click(zeile(200)!);
+  await userEvent.click(screen.getByText("← Zurück zum Pokédex"));
+  await liste();
+  expect(zeile(200)).toBeInTheDocument();
+  expect(document.querySelectorAll("[data-pokemon]")).toHaveLength(240);
   expect(zeile(1)).toHaveTextContent("#001 Bisasam2 Karten · 1 ✓");
   expect(zeile(1)!.querySelector("img")).toHaveAttribute("src", "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png");
   expect(zeile(4)).toHaveClass("pokedex-leer");
@@ -46,6 +53,23 @@ test("Liste 1–1025 mit Sprite, Kartenzahl, ✓ und Stand je Gen", async () => 
   expect(location.search).toContain("gen=1");
 }, 30000);
 
+test("Der Wächter lädt beim Einblenden weitere 120 Pokémon", async () => {
+  let sichtbar: () => void;
+  const observe = vi.fn();
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+      sichtbar = () => callback([{ isIntersecting: true }]);
+    }
+    observe = observe;
+    disconnect() {}
+  });
+  render(<Mit sp={speicherImSpeicher()} />);
+  await liste();
+  expect(observe).toHaveBeenCalledWith(screen.getByText("Mehr zeigen (noch 905)"));
+  act(() => sichtbar());
+  expect(document.querySelectorAll("[data-pokemon]")).toHaveLength(240);
+});
+
 test("Nur fehlende und Filter nach Name/Nummer; Victini am Ende von Gen 5", async () => {
   const sp = speicherImSpeicher();
   await sp.setzeBesitz("max", "sv01-001", true);
@@ -53,6 +77,7 @@ test("Nur fehlende und Filter nach Name/Nummer; Victini am Ende von Gen 5", asyn
   await liste();
   const gen = screen.getByLabelText("Generation", { selector: "select" });
   await userEvent.selectOptions(gen, "5");
+  await userEvent.click(screen.getByText(/^Mehr zeigen/));
   expect([...document.querySelectorAll("[data-pokemon]")].at(-1)).toHaveTextContent("#494 Victini");
   await userEvent.selectOptions(gen, "1"); // kleinere Liste, damit Tippen in jsdom schnell bleibt
   await userEvent.click(screen.getByLabelText("Nur fehlende"));

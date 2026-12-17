@@ -68,7 +68,8 @@ export function Listen({ s, oeffnen }: AnsichtProps) {
     {liste && alle && <>
       <strong>{liste.name}: {eigene.length}/{karten.length} · Wert ~{euro(wert)}{fehlt > 0 && " · fehlt noch ~" + euro(fehlt)}</strong>
       <div className="binder-suche">
-        <label>Karte hinzufügen<input type="search" placeholder="Name, Kürzel oder Nummer" value={frage} onChange={e => setFrage(e.target.value)} /></label>
+        <label>Karte hinzufügen<input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          placeholder="Name, Kürzel oder Nummer" value={frage} onChange={e => setFrage(e.target.value)} /></label>
         {frage.trim().length >= 2 && <ul className="binder-treffer" aria-label="Treffer">
           {treffer.map(k => {
             const bild = bildKlein(k), drin = !!liste.karten[kartenSchluessel(k.id)];

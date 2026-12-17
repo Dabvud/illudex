@@ -68,7 +68,8 @@ export function KartenSuche({ s, oeffnen, children }: React.PropsWithChildren<An
   return <section className="suche">
     <div className="katalog-eingabe">
       <label className="suche-feld">Karten suchen
-        <input type="search" role="combobox" placeholder="Pokémon, Trainer oder Karte suchen, z. B. N" autoComplete="off"
+        <input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          role="combobox" placeholder="Pokémon, Trainer oder Karte suchen, z. B. N"
           aria-expanded={sichtbar} aria-controls="suche-vorschlaege" aria-autocomplete="list"
           aria-activedescendant={sichtbar && tipps[aktiv] ? "tipp-" + aktiv : undefined}
           value={q} onFocus={() => zeige(true)} onBlur={() => zeige(false)}

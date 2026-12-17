@@ -125,6 +125,8 @@ describe("Binder", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Erste Seite anlegen" }));
     await userEvent.click(screen.getByRole("button", { name: "Anlegen" }));
     await userEvent.click(await screen.findByRole("button", { name: "Fach 5: leer" }));
+    const seiten = screen.getByRole("group", { name: "Binderseiten" });
+    expect(within(seiten).getByRole("button", { pressed: true })).toHaveTextContent("Seite 1");
     await userEvent.type(screen.getByRole("searchbox"), "GLURAK");
     const liste = await screen.findByRole("list", { name: "Treffer" });
     await userEvent.click(within(liste).getByRole("button", { name: /^Glurak base1/ }));

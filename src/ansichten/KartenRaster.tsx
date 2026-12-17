@@ -8,6 +8,8 @@ import { KartenAktionen } from "./KartenAktionen";
 export type Sortierung = { art: "preis" | "nummer" | "datum"; auf: boolean };
 
 type Props = {
+  ohneFehlendeFilter?: boolean;
+  setFilterZurueck?: () => void;
   karten: Karte[];
   besitz: (id: string) => boolean;
   umschalten: (id: string) => void;
@@ -52,15 +54,31 @@ function gespeicherteSortierung(): Sortierung | null {
 
 /** Werkzeugleiste wie im Katalog/in der Sammlung von Bisasaldo (Nur Vollbild, Preis/Nummer/Datum, Seltenheiten, nur fehlende,
  *  Auswahl, Preise aktualisieren), dann das Raster. Tippen auf die Karte schaltet Besitz (im Auswahlmodus: wählt), die Lupe öffnet die Großansicht. */
-export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = { art: "nummer", auf: true }, anzahl, wunsch, umschaltenWunsch }: Props) {
+export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = { art: "nummer", auf: true }, anzahl, wunsch, umschaltenWunsch, ohneFehlendeFilter, setFilterZurueck }: Props) {
   const [sortierung, setSortierung] = useState<Sortierung>(() => gespeicherteSortierung() ?? standard);
   const [nurVollbild, setNurVollbild] = useState(() => localStorage.getItem(VOLLBILD_KEY) === "1");
-  const [nurFehlende, setNurFehlende] = useState(false);
+  const [anfangsOffen] = useState(nurVollbild);
+  const [fehlend, setNurFehlende] = useState(false);
+  const nurFehlende = !ohneFehlendeFilter && fehlend;
   const [seltenheiten, setSeltenheiten] = useState(new Set<string>());
   const [waehlen, setWaehlen] = useState(false);
   const [auswahl, setAuswahl] = useState(new Set<string>());
   const [fortschritt, setFortschritt] = useState<string | null>(null);
   const [sets, setSets] = useState(new Map<string, SetInfo>());
+  const aktiv = Number(nurVollbild) + Number(nurFehlende) + seltenheiten.size;
+  const zuruecksetzen = () => {
+    setNurVollbild(false);
+    localStorage.removeItem(VOLLBILD_KEY);
+    setNurFehlende(false);
+    setSeltenheiten(new Set());
+    setFilterZurueck?.();
+  };
+  const [meldung, setMeldung] = useState("");
+  useEffect(() => {
+    if (!meldung) return;
+    const timer = setTimeout(() => setMeldung(""), 4000);
+    return () => clearTimeout(timer);
+  }, [meldung]);
   const stand = usePreisStand();
   useEffect(() => {
     ladeJson<SetInfo[]>("sets.json").then(
@@ -85,35 +103,43 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
   const waehle = (id: string) => setAuswahl(a => { const n = new Set(a); if (!n.delete(id)) n.add(id); return n; });
   const markieren = () => { for (const id of auswahl) if (!besitz(id)) umschalten(id); setAuswahl(new Set()); };
   const preiseHolen = async () => {
+    setMeldung("");
     setFortschritt(`0/${sichtbar.length}`);
-    try { await aktualisierePreise(sichtbar, (f, g) => setFortschritt(`${f}/${g}`)); }
-    finally { setFortschritt(null); }
+    try {
+      const n = await aktualisierePreise(sichtbar, (f, g) => setFortschritt(`${f}/${g}`));
+      setMeldung(n ? `${n} von ${sichtbar.length} Preisen aktualisiert`
+        : "Preise konnten nicht geladen werden – später erneut versuchen");
+    } finally { setFortschritt(null); }
   };
 
   return (
     <>
       <div className="raster-werkzeuge">
-        <label><input type="checkbox" checked={nurVollbild}
-          onChange={e => { setNurVollbild(e.target.checked); localStorage.setItem(VOLLBILD_KEY, e.target.checked ? "1" : "0"); }} /> Nur Vollbild</label>
         <div role="group" aria-label="Sortieren">
           {(["preis", "nummer", "datum"] as const).map(art => (
             <button key={art} type="button" aria-pressed={sortierung.art === art} onClick={() => klick(art)}>
               {{ preis: "Preis", nummer: "Nummer", datum: "Datum" }[art]}{pfeil(art)}</button>
           ))}
         </div>
-        <button type="button" disabled={!!fortschritt || !sichtbar.length} onClick={preiseHolen}
-                title="Holt aktuelle Cardmarket-Preise für die sichtbaren Karten">{fortschritt ? `Preise ${fortschritt}` : "Preise aktualisieren"}</button>
         <span className="leise">{sichtbar.length} Karten</span>
       </div>
-      <div className="raster-filter">
-        <button type="button" className="chip" aria-pressed={nurFehlende} onClick={() => setNurFehlende(n => !n)}>Nur fehlende</button>
-        {labels.length > 1 && (
-          <div className="raster-chips" role="group" aria-label="Seltenheiten – keine Auswahl zeigt alle">
-            {labels.map(l => <button key={l} type="button" className="chip" aria-pressed={seltenheiten.has(l)} onClick={() => seltenheit(l)}>{l}</button>)}
-          </div>
-        )}
-        <button type="button" className="chip" aria-pressed={waehlen} onClick={() => { setWaehlen(w => !w); setAuswahl(new Set()); }}>Auswählen</button>
-      </div>
+      <details className="raster-mehr" open={anfangsOffen}>
+        <summary>Filter &amp; Aktionen{aktiv ? ` (${aktiv})` : ""}</summary>
+        <div className="raster-filter">
+          <label><input type="checkbox" checked={nurVollbild}
+            onChange={e => { setNurVollbild(e.target.checked); localStorage.setItem(VOLLBILD_KEY, e.target.checked ? "1" : "0"); }} /> Nur Vollbild</label>
+          {!ohneFehlendeFilter && <button type="button" className="chip" aria-pressed={nurFehlende} onClick={() => setNurFehlende(n => !n)}>Nur fehlende</button>}
+          {labels.length > 1 && (
+            <div className="raster-chips" role="group" aria-label="Seltenheiten – keine Auswahl zeigt alle">
+              {labels.map(l => <button key={l} type="button" className="chip" aria-pressed={seltenheiten.has(l)} onClick={() => seltenheit(l)}>{l}</button>)}
+            </div>
+          )}
+          <button type="button" disabled={!!fortschritt || !sichtbar.length} onClick={preiseHolen}
+                  title="Holt aktuelle Cardmarket-Preise für die sichtbaren Karten">{fortschritt ? `Preise ${fortschritt}` : "Preise aktualisieren"}</button>
+          <button type="button" className="chip" aria-pressed={waehlen} onClick={() => { setWaehlen(w => !w); setAuswahl(new Set()); }}>Auswählen</button>
+        </div>
+      </details>
+      {meldung && <p role="status">{meldung}</p>}
       {waehlen && (
         <div className="raster-auswahl">
           <button type="button" disabled={!fehlende.length} onClick={() => setAuswahl(a => new Set([...a, ...fehlende.map(k => k.id)]))}>
@@ -122,7 +148,10 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
           <button type="button" className="raster-markieren" disabled={!auswahl.size} onClick={markieren}>Als vorhanden markieren ({auswahl.size})</button>
         </div>
       )}
-      {!sichtbar.length ? <p className="leise">Keine Karten.</p> : (
+      {!sichtbar.length ? (aktiv || setFilterZurueck ? <>
+        <p className="leise">Keine Karten für diese Filter.</p>
+        <button type="button" onClick={zuruecksetzen}>Filter zurücksetzen</button>
+      </> : <p className="leise">Keine Karten.</p>) : (
         <ul className="raster">
           {sichtbar.map(k => {
             const bild = bildKlein(k);

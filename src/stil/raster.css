@@ -1,11 +1,16 @@
 /* Kartenraster wie Katalog/Sammlung in Bisasaldo: Preis, Kürzel, Seltenheit, Auswahl */
 .raster-filter, .raster-auswahl { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin-bottom: .6em; }
+.raster-mehr summary { display: inline-flex; align-items: center; gap: .45em; min-height: 40px; margin-bottom: .6em;
+  padding: .45em .8em; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; cursor: pointer; }
+.raster-mehr summary::-webkit-details-marker { display: none; }
+.raster-mehr summary::before { content: "▸"; }
+.raster-mehr[open] summary::before { content: "▾"; }
 .raster-chips { display: flex; flex-wrap: wrap; gap: .3em; }
 .raster-filter .chip { padding: .3em .7em; border-radius: 999px; font-size: .9em; }
 .raster-markieren:not(:disabled) { background: var(--gruen); border-color: var(--gruen); color: #0b1a10; }
 .karte.gewaehlt .karte-knopf { background: var(--auswahl); border-color: var(--auswahl-rand); }
-.pokedex-filter label, .raster-werkzeuge label { min-height: 40px; }
-.raster-werkzeuge label { display: inline-flex; align-items: center; gap: .3em; }
+.pokedex-filter label, .raster-filter label { min-height: 40px; }
+.raster-filter label { display: inline-flex; align-items: center; gap: .3em; }
 .karte.gewaehlt .karte-knopf img { filter: none; }
 .raster-selten, .raster-anzahl { position: absolute; bottom: 4px; padding: 0 .35em; border-radius: 6px; font-size: .72em; font-weight: 600;
   background: rgb(0 0 0 / 70%); color: #fff; line-height: 1.5; }

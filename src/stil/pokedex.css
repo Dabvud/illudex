@@ -57,3 +57,5 @@
 .illu-feld.skelett { aspect-ratio: 63 / 105; border-radius: 10px; background: var(--flaeche); animation: puls 1.4s ease-in-out infinite; }
 @keyframes puls { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .illu-feld.skelett { animation: none; } }
+.illu-budget-liste label { min-height: 44px; align-items: center; }
+.herz, .illu-herz, .kachel-aktionen .herz { color: #ff6b7d; }

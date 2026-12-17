@@ -22,6 +22,7 @@ test("Nummer ↑, nochmal klicken ↓, Datum, Nur Vollbild", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Datum" }));
   await screen.findByRole("button", { name: "Datum ↓" });
   expect(nummern()).toEqual(["2", "010", "100"]); // sv08 (neuer) vor sv01
+  await userEvent.click(screen.getByText("Filter & Aktionen"));
   await userEvent.click(screen.getByRole("checkbox", { name: "Nur Vollbild" }));
   expect(nummern()).toEqual(["2", "100"]);
   expect(localStorage.getItem("illudex.nurVollbild")).toBe("1");

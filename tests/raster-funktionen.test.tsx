@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { KartenRaster } from "../src/ansichten/KartenRaster";
 import { leerePuffer } from "../src/daten/laden";
@@ -32,6 +32,7 @@ test("Preis und Kürzel unter jeder Karte, Preis-Sortierung ↓ zuerst, ohne Pre
 
 test("Seltenheits-Chips und nur fehlende filtern", async () => {
   render(<KartenRaster karten={KARTEN} besitz={id => id === "sv08-001"} umschalten={() => {}} />);
+  await userEvent.click(screen.getByText("Filter & Aktionen"));
   const chips = within(screen.getByRole("group", { name: /Seltenheiten/ })).getAllByRole("button").map(b => b.textContent);
   expect(chips).toEqual(["C", "RR", "SIR"]);
   await userEvent.click(screen.getByRole("button", { name: "RR" }));
@@ -44,6 +45,7 @@ test("Seltenheits-Chips und nur fehlende filtern", async () => {
 test("Auswählen: alle fehlenden wählen und als vorhanden markieren", async () => {
   const umschalten = vi.fn();
   render(<KartenRaster karten={KARTEN} besitz={id => id === "sv08-001"} umschalten={umschalten} />);
+  await userEvent.click(screen.getByText("Filter & Aktionen"));
   await userEvent.click(screen.getByRole("button", { name: "Auswählen" }));
   await userEvent.click(screen.getByRole("button", { name: "Karte 002, auswählen oder abwählen" }));
   expect(screen.getByRole("button", { name: "Als vorhanden markieren (1)" })).toBeEnabled();
@@ -55,8 +57,38 @@ test("Auswählen: alle fehlenden wählen und als vorhanden markieren", async () 
 
 test("Preise aktualisieren holt Live-Preise für die sichtbaren Karten", async () => {
   render(<KartenRaster karten={[k("sv08-099", "099", "Häufig")]} besitz={() => false} umschalten={() => {}} />);
+  await userEvent.click(screen.getByText("Filter & Aktionen"));
   await userEvent.click(screen.getByRole("button", { name: "Preise aktualisieren" }));
   expect(await screen.findByText("~1,50 €")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("1 von 1 Preisen aktualisiert");
   expect(fetch).toHaveBeenCalledWith("https://api.tcgdex.net/v2/de/cards/sv08-099");
   expect(screen.getByRole("button", { name: "Preise aktualisieren" })).toBeEnabled();
+});
+
+test("Aktive Filter öffnen die Werkzeuge und lassen sich bei leerem Raster zurücksetzen", async () => {
+  localStorage.setItem("illudex.nurVollbild", "1");
+  render(<KartenRaster karten={KARTEN} besitz={() => true} umschalten={() => {}} />);
+  expect(screen.getByText("Filter & Aktionen (1)").parentElement).toHaveAttribute("open");
+  await userEvent.click(screen.getByText("Nur fehlende"));
+  await userEvent.click(screen.getByText("RR"));
+  expect(screen.getByText("Filter & Aktionen (3)")).toBeVisible();
+  expect(screen.getByText("Keine Karten für diese Filter.")).toBeVisible();
+  await userEvent.click(screen.getByText("Filter zurücksetzen"));
+  expect(reihe()).toHaveLength(3);
+  expect(localStorage.getItem("illudex.nurVollbild")).toBeNull();
+});
+
+test("Fehlende Preisdaten behalten den Wochenpreis und melden den Fehler vier Sekunden", async () => {
+  render(<KartenRaster karten={KARTEN.slice(0, 1)} besitz={() => false} umschalten={() => {}} />);
+  await screen.findByText("SSP 001 · 2024");
+  vi.stubGlobal("fetch", async () => Response.json({ pricing: { cardmarket: {} } }));
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByText("Filter & Aktionen"));
+    await act(async () => { fireEvent.click(screen.getByText("Preise aktualisieren")); });
+    expect(screen.getByText("~0,10 €")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Preise konnten nicht geladen werden – später erneut versuchen");
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.queryByRole("status")).toBeNull();
+  } finally { vi.useRealTimers(); }
 });

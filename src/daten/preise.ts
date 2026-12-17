@@ -13,7 +13,7 @@ export const euro = (cent: number | undefined) =>
 
 /** Holt aktuelle Cardmarket-Preise für die Karten (höchstens 8 gleichzeitig); meldet Fortschritt. */
 export async function aktualisierePreise(karten: Karte[], fortschritt?: (fertig: number, gesamt: number) => void) {
-  let fertig = 0;
+  let fertig = 0, erfolgreich = 0;
   const offen = [...karten];
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let k = offen.shift(); k; k = offen.shift()) {
@@ -21,12 +21,17 @@ export async function aktualisierePreise(karten: Karte[], fortschritt?: (fertig:
         const sprache = k.bild?.includes("/en/") ? "en" : "de";
         const r = await fetch(`https://api.tcgdex.net/v2/${sprache}/cards/${encodeURIComponent(k.id)}`);
         const cm = r.ok ? (await r.json()).pricing?.cardmarket : undefined;
-        if (cm) live.set(k.id, { cent: centAus(cm.avg7) ?? centAus(cm.trend) ?? centAus(cm.avg30), cent30: centAus(cm.avg30) });
+        const cent = centAus(cm?.avg7) ?? centAus(cm?.trend) ?? centAus(cm?.avg30);
+        if (cent !== undefined) {
+          live.set(k.id, { cent, cent30: centAus(cm.avg30) });
+          erfolgreich++;
+        }
       } catch { /* Karte behält ihren Wochenpreis */ }
       fortschritt?.(++fertig, karten.length);
     }
   }));
   dispatchEvent(new Event("illudex-preise"));
+  return erfolgreich;
 }
 
 /** Neu rendern, sobald Live-Preise eingetroffen sind. */

@@ -1,13 +1,15 @@
 import { Skelett } from "./Skelett";
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { Karte } from "../typen";
 import { ladeAlle } from "../daten/laden";
 import namen from "../daten/pokemon_namen.json";
 import { GENERATIONEN, dexRang, dexText, inGen, ladeReihe, sprite, suchtext } from "../daten/reihe";
-import { useOrt } from "../ort";
+import { tiefe, useOrt } from "../ort";
 import { KartenRaster } from "./KartenRaster";
 import type { AnsichtProps } from "./props";
 import "../stil/pokedex.css";
+
+const SCHRITT = 120;
 
 // Sprite fehlt (neue Pokémon): Platz behalten, nichts Kaputtes zeigen
 const ohneSprite = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
@@ -34,11 +36,26 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
     setReihe(null); setNur(null);
     if (dex && mitReihe) ladeReihe(dex).then(setReihe, () => setReihe([dex])); // ohne Reihendaten: nur das Pokémon
   }, [dex, mitReihe]);
+  const [limit, setLimit] = useState(SCHRITT);
+  const waechter = useRef<HTMLButtonElement>(null);
+  const mehr = () => setLimit(n => n + SCHRITT);
+  useEffect(() => {
+    if (!waechter.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([eintrag]) => {
+      if (eintrag.isIntersecting) mehr();
+    });
+    observer.observe(waechter.current);
+    return () => observer.disconnect();
+  }, [alle, dex, limit, generation, text, ort.fehlend]);
+
   const [zuletzt, setZuletzt] = useState<number | null>(null);
   useEffect(() => {
     if (dex) { setZuletzt(dex); document.documentElement.scrollTop = 0; }
-    else if (zuletzt) document.querySelector(`[data-pokemon="${zuletzt}"]`)?.scrollIntoView?.({ block: "center" });
-  }, [dex, alle]); // eslint-disable-line react-hooks/exhaustive-deps
+    else if (alle && zuletzt) {
+      document.querySelector(`[data-pokemon="${zuletzt}"]`)?.scrollIntoView?.({ block: "center" });
+      setZuletzt(null);
+    }
+  }, [dex, alle, zuletzt]);
 
   const jeDex = useMemo(() => {
     const m = new Map<number, Karte[]>();
@@ -58,10 +75,10 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
     return (
       <section>
         <div className="illu-kopf pokedex-kopf">
-          <button type="button" onClick={() => setzeOrt({ dex: null, reihe: null, vollbild: null })}>← Zurück zum Pokédex</button>
+          <button type="button" onClick={() => tiefe() > 0 ? history.back() : setzeOrt({ dex: null, reihe: null, vollbild: null })}>← Zurück zum Pokédex</button>
           <img className="pokedex-sprite gross" src={sprite(dex)} width={72} height={72} alt="" onError={ohneSprite} />
           <h2>{name(dex)}{mitReihe ? " · Entwicklungsreihe" : ""}</h2>
-          <button type="button" aria-pressed={mitReihe} onClick={() => setzeOrt({ reihe: mitReihe ? null : "1" })}>
+          <button type="button" aria-pressed={mitReihe} onClick={() => setzeOrt({ reihe: mitReihe ? null : "1" }, true)}>
             {mitReihe ? "Nur " + name(dex) : "Ganze Entwicklungsreihe"}</button>
         </div>
         {mitReihe && !gruppe && <Skelett />}
@@ -92,6 +109,8 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
   const liste = (gruppen[generation] ?? pokemon)
     .filter(p => (ort.fehlend !== "1" || p.besitz === 0) && (!q || suchtext(p.name).includes(q) || String(p.dex).padStart(3, "0").includes(q)))
     .sort((a, b) => dexRang(a.dex) - dexRang(b.dex));
+  const position = zuletzt ? liste.findIndex(p => p.dex === zuletzt) + 1 : 0;
+  if (position > limit) setLimit(Math.ceil(position / SCHRITT) * SCHRITT);
   const klick = (e: MouseEvent, d: number) => setzeOrt({ dex: String(d), reihe: e.ctrlKey || e.metaKey ? "1" : null, vollbild: null });
 
   return (
@@ -101,7 +120,8 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
           {stand.map((st, i) => <option key={i} value={i}>
             {i ? `Gen ${i} (${GENERATIONEN[i - 1][0]}–${GENERATIONEN[i - 1][1]})` : "Alle"} · {st.besitz}/{st.gesamt}</option>)}
         </select></label>
-        <label>Pokémon filtern <input type="search" placeholder="Nummer oder Name" autoComplete="off" value={text} onChange={e => setText(e.target.value)} /></label>
+        <label>Pokémon filtern <input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          placeholder="Nummer oder Name" value={text} onChange={e => setText(e.target.value)} /></label>
         <label className="pokedex-fehlend"><input type="checkbox" checked={ort.fehlend === "1"}
           onChange={e => setzeOrt({ fehlend: e.target.checked ? "1" : null }, true)} /> Nur fehlende</label>
       </div>
@@ -111,7 +131,7 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
       </div>
       <p className="leise">{liste.length ? `${liste.length} Pokémon` : "Keine passenden Pokémon gefunden."}</p>
       <div className="pokedex-liste" aria-label="Pokémon im Pokédex">
-        {liste.map(p => (
+        {liste.slice(0, limit).map(p => (
           <button key={p.dex} type="button" data-pokemon={p.dex} className={"pokedex-zeile" + (p.anzahl ? "" : " pokedex-leer")}
                   title="Strg+Klick: ganze Entwicklungsreihe" onClick={e => klick(e, p.dex)}>
             <img className="pokedex-sprite" src={sprite(p.dex)} width={48} height={48} loading="lazy" alt="" onError={ohneSprite} />
@@ -120,6 +140,9 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
           </button>
         ))}
       </div>
+      {liste.length > limit && <button type="button" ref={waechter} onClick={mehr}>
+        Mehr zeigen (noch {liste.length - limit})
+      </button>}
     </section>
   );
 }

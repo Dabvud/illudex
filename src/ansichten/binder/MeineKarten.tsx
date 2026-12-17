@@ -149,7 +149,8 @@ export function MeineKarten({ s, oeffnen }: AnsichtProps) {
         <option value="set">Set</option><option value="art">Kartenart</option>
         <option value="dex">Pokédex-Nr.</option><option value="wert">Wert</option>
       </select></label>
-      <label>Pokémon <input type="search" value={frage} placeholder="Name oder Nummer"
+      <label>Pokémon <input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          value={frage} placeholder="Name oder Nummer"
         onChange={e => filtern(e.target.value)} /></label>
     </div>
     {q && !treffer && <div className="binder-werkzeug">

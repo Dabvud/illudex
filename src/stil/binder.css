@@ -1,7 +1,7 @@
 .binder-wahl, .binder-blatt { display: flex; justify-content: center; gap: .4em; align-items: center; }
 .binder-wahl { margin-bottom: 1em; }
 .binder-wahl button { padding-inline: .5em; }
-.binder .binder-seiten button[aria-selected=true] { background: var(--auswahl); border-color: var(--auswahl-rand); color: #fff; font-weight: 600; }
+.binder .binder-seiten button[aria-pressed=true] { background: var(--auswahl); border-color: var(--auswahl-rand); color: #fff; font-weight: 600; }
 .binder { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .binder .binder-seiten button { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .binder-schalter { display: grid; padding: 0 .6rem; border-radius: 8px; background: var(--flaeche); }

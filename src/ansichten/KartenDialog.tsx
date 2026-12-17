@@ -125,6 +125,7 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
     <dialog ref={dialog} className="dialog-karte" aria-label={k.name} onCancel={schliessen}
             onClick={e => { if (e.target === e.currentTarget) schliessen(); }}>
       <div className="dialog-inhalt">
+        {s?.fehler && <p className="fehler" role="alert">{s.fehler}</p>}
         {bild && kaputt !== bild ? <img src={bild} alt={k.name} onError={() => setKaputt(bild)} />
           : <span className="dialog-ohne-bild">Kein Bild</span>}
         {blaettern && (
@@ -179,7 +180,7 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
             {n > 0 ? <>
               <div className="dialog-anzahl">Anzahl:
                 <button type="button" aria-label="Anzahl verringern" disabled={n <= 1} onClick={() => s.setzeAnzahl(k.id, n - 1)}>−</button>
-                <strong>{n}</strong>
+                <output aria-live="polite" aria-atomic="true"><strong>{n}</strong></output>
                 <button type="button" aria-label="Anzahl erhöhen" disabled={n >= 99} onClick={() => s.setzeAnzahl(k.id, n + 1)}>+</button>
               </div>
               <button type="button" className="dialog-entfernen"

@@ -112,9 +112,9 @@ function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
 
   return (
     <section className="binder">
-      <div className="binder-seiten" role="tablist" aria-label="Binderseiten">
+      <div className="binder-seiten" role="group" aria-label="Binderseiten">
         {seiten.map(([id, sz]) => (
-          <button key={id} type="button" role="tab" aria-selected={id === aktiv[0]}
+          <button key={id} type="button" aria-pressed={id === aktiv[0]}
                   onClick={() => { setAktivId(id); setEingabe(null); fachWaehlen(null); }}>{sz.name}</button>
         ))}
       </div>
@@ -162,7 +162,8 @@ function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
       {fach !== null && suchen && (
         <div className="binder-suche">
           <label>Karte für Fach {fach + 1} suchen
-            <input type="search" autoFocus value={frage} placeholder="Name, auch mit Nummer: Pikachu 58" onChange={e => setFrage(e.target.value)} />
+            <input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          autoFocus value={frage} placeholder="Name, auch mit Nummer: Pikachu 58" onChange={e => setFrage(e.target.value)} />
           </label>
           {ladeFehler && <p className="leise">Kartenliste konnte nicht geladen werden.</p>}
           {!alle && !ladeFehler && <Skelett />}

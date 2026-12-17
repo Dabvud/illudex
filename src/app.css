@@ -144,3 +144,18 @@ button:enabled:active, a:active { transform: scale(.97); }
 .dialog-blaettern button { min-width: 48px; }
 input[type=checkbox] { width: 1.15em; height: 1.15em; accent-color: #6aa1ff; }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } button:enabled:active { transform: none; } }
+
+/* Best-Practice: Fokus nicht unter Kopf/Navigation, Safe-Area oben, sichtbare Feldrahmen, kein Pull-to-refresh in der App */
+html { scroll-padding-top: calc(4.5rem + env(safe-area-inset-top)); scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+.kopf { padding-top: calc(.5em + env(safe-area-inset-top)); }
+input, select { border-color: var(--auswahl-rand); }
+@media (display-mode: standalone) { html, body { overscroll-behavior-y: contain; } }
+.laden { padding: 2em 1em; text-align: center; }
+/* Rückmeldung über der Navigation */
+.hinweis { position: fixed; left: .6em; right: .6em; bottom: calc(5.6em + env(safe-area-inset-bottom)); z-index: 7; display: flex; align-items: center; gap: .6em;
+  max-width: 560px; margin: 0 auto; padding: .5em .5em .5em .9em; border-radius: 12px; background: #2a303c; border: 1px solid var(--auswahl-rand);
+  box-shadow: 0 6px 20px rgba(0,0,0,.45); animation: hinweis-rein .18s ease-out; }
+.hinweis span { flex: 1; min-width: 0; font-size: .92em; }
+.hinweis button { flex-shrink: 0; font-weight: 700; color: #a8c7ff; background: transparent; border-color: transparent; }
+@keyframes hinweis-rein { from { transform: translateY(8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hinweis { animation: none; } }

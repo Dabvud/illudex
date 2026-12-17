@@ -61,6 +61,10 @@ test("Suche filtert Sets nach Name", async () => {
   fireEvent.change(await screen.findByRole("searchbox", { name: "Set suchen" }), { target: { value: "nebel" } });
   expect(screen.getByRole("button", { name: /Nebel der Sagen/ })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Maskerade/ })).toBeNull();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "xyz" } });
+  fireEvent.click(screen.getByText("Filter zurücksetzen"));
+  expect(screen.getByRole("searchbox")).toHaveValue("");
+  expect(screen.getByText("Maskerade im Zwielicht")).toBeVisible();
 });
 
 test("Filter „Fehlende“ blendet eigene Karten aus", async () => {
@@ -71,6 +75,7 @@ test("Filter „Fehlende“ blendet eigene Karten aus", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Fehlende" }));
   expect(screen.getByRole("button", { name: "Fehlende" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByText("Nur fehlende")).toBeNull();
   const raster = screen.getByRole("list");
   expect(within(raster).queryByText(/Tangoloss/)).toBeNull();
   expect(within(raster).getAllByRole("listitem")).toHaveLength(2);
@@ -130,7 +135,7 @@ test("Meine Sets und Sortierung bleiben beim Rücksprung erhalten", async () => 
   fireEvent.click(screen.getByLabelText("Nur meine Sets"));
   fireEvent.click(screen.getByText("Maskerade im Zwielicht"));
   fireEvent.click(screen.getByText("← Alle Sets"));
-  expect(screen.getByText("Maskerade im Zwielicht").closest("button")).toHaveFocus();
+  expect(await screen.findByRole("button", { name: /Maskerade im Zwielicht/ })).toHaveFocus();
   expect(screen.queryByText("Nebel der Sagen")).toBeNull();
 });
 

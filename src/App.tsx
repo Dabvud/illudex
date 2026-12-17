@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import type { Karte } from "./typen";
 import { firebaseSpeicher, speicherImSpeicher, type Speicher } from "./sammlung/speicher";
-import { FEHLER_SPEICHERN, useSammlung } from "./sammlung/useSammlung";
+import { useSammlung } from "./sammlung/useSammlung";
 import { Anmeldung } from "./ansichten/Anmeldung";
 import { Illudex } from "./ansichten/Illudex";
 import { Katalog } from "./ansichten/Katalog";
 import { MeineSammlung } from "./ansichten/MeineSammlung";
 import { Binder } from "./ansichten/Binder";
 import { useOrt, gehe, tiefe } from "./ort";
+import type { Aenderung } from "./hinweis";
+import { kartenSchluessel } from "./sammlung/schluessel";
 import { KartenDialog } from "./ansichten/KartenDialog";
 
 // Reiter wie die Bereiche in Bisasaldo; der aktive steht in der Adresse (?r=…)
@@ -55,6 +57,25 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
     if (!(history.state as { dialog?: true } | null)?.dialog) history.pushState({ tiefe: tiefe() + 1, dialog: true }, "", location.href);
     setDialog(d => ({ karte, liste, standbild: d?.standbild ?? s }));
   };
+  // Rückmeldung mit Rückgängig: alter Stand wird beim Melden (vor dem Umschalten) festgehalten
+  const sRef = useRef(s); sRef.current = s;
+  const [hinweis, setHinweis] = useState<{ text: string; zurueck: () => void } | null>(null);
+  useEffect(() => {
+    let uhr = 0;
+    const neu = (e: Event) => {
+      const { id, name: kname, art } = (e as CustomEvent<Aenderung>).detail, s0 = sRef.current;
+      const text = art === "besitz"
+        ? (s0.anzahl(id) ? `${kname} aus der Sammlung genommen${s0.anzahl(id) > 1 ? ` (${s0.anzahl(id)} Exemplare)` : ""}` : `${kname} zur Sammlung hinzugefügt`)
+        : (s0.wunsch(id) ? `${kname} von der Wunschliste genommen` : `${kname} auf die Wunschliste gesetzt`);
+      const vorher = art === "besitz" ? s0.anzahl(id) : s0.wunsch(id);
+      setHinweis({ text, zurueck: () => art === "besitz" ? sRef.current.setzeAnzahl(id, vorher as number)
+        : sRef.current.setze(["wunsch", kartenSchluessel(id)], vorher ? true : null) });
+      clearTimeout(uhr); uhr = window.setTimeout(() => setHinweis(null), 5000);
+    };
+    addEventListener("illudex-aenderung", neu);
+    return () => { removeEventListener("illudex-aenderung", neu); clearTimeout(uhr); };
+  }, []);
+  useEffect(() => { document.title = reiter === "Illudex" ? "Illudex" : `${reiter} – Illudex`; }, [reiter]);
   const schliessen = () => { if ((history.state as { dialog?: true } | null)?.dialog) history.back(); else setDialog(null); };
 
   if (!name) return <Anmeldung anmelden={n => { localStorage.setItem(NAME_KEY, n); setName(n); }} />;
@@ -73,14 +94,19 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" /></svg></button>
       </header>
-      {(s.fehler || offline) && <p className="fehler" role="alert">{s.fehler ?? FEHLER_SPEICHERN}</p>}
+      {offline ? <p className="fehler" role="alert">Keine Verbindung zum Speicher – Änderungen gelten nur bis zum Neuladen.</p>
+        : s.fehler && <p className="fehler" role="alert">{s.fehler}</p>}
       <main>
-        {!props ? <p className="leise">Lädt …</p>
+        {!props || !s.geladen ? <p className="leise laden" role="status">Sammlung wird geladen …</p>
           : reiter === "Illudex" ? <Illudex {...props} />
           : reiter === "Katalog" ? <Katalog {...props} />
           : reiter === "Sammlung" ? <MeineSammlung {...props} />
           : <Binder {...props} />}
       </main>
+      {hinweis && <div className="hinweis" role="status">
+        <span>{hinweis.text}</span>
+        <button type="button" onClick={() => { hinweis.zurueck(); setHinweis(null); }}>Rückgängig</button>
+      </div>}
       {/* Große Navigation unten, mit dem Daumen erreichbar */}
       <nav className="reiter" aria-label="Bereiche">
         {REITER.map(r => (
