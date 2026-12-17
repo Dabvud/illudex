@@ -131,3 +131,5 @@ button[aria-pressed="true"] { background: var(--rot); border-color: var(--rot); 
 .katalog-kachel:hover, .katalog-filter button:hover { border-color: var(--leise); }
 .katalog-filter { display: flex; flex-wrap: wrap; gap: .35em; margin-bottom: .8em; }
 .katalog-filter button[aria-pressed="true"] { background: var(--rot); border-color: #e0545d; }
+.zurueck { flex-shrink: 0; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.3); font-weight: 700; padding: .45em .75em; }
+.zurueck:disabled { opacity: .35; cursor: default; }

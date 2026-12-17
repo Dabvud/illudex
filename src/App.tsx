@@ -7,7 +7,7 @@ import { Illudex } from "./ansichten/Illudex";
 import { Katalog } from "./ansichten/Katalog";
 import { MeineSammlung } from "./ansichten/MeineSammlung";
 import { Binder } from "./ansichten/Binder";
-import { useOrt } from "./ort";
+import { useOrt, gehe, tiefe } from "./ort";
 import { KartenDialog } from "./ansichten/KartenDialog";
 
 // Reiter wie die Bereiche in Bisasaldo; der aktive steht in der Adresse (?r=…)
@@ -22,7 +22,7 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
   // Direktlink ?karte=<id> ohne Reiter öffnet den Katalog
   const reiter: Reiter = REITER.find(r => r.toLowerCase() === ort.r) ?? (ort.karte ? "Katalog" : "Illudex");
   // Neuer Reiter beginnt leer; Ansichten legen ihre eigenen Schlüssel dazu
-  const setReiter = (r: Reiter) => { history.pushState(null, "", location.pathname + "?r=" + r.toLowerCase()); dispatchEvent(new Event("illudex-ort")); };
+  const setReiter = (r: Reiter) => gehe(location.pathname + "?r=" + r.toLowerCase());
   const [speicher, setSpeicher] = useState<Speicher | null>(null);
   const [dialog, setDialog] = useState<{ karte: Karte; liste?: Karte[] } | null>(null);
   const [offline, setOffline] = useState(false);
@@ -40,6 +40,9 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
   return (
     <div className="app">
       <header className="kopf">
+        {/* Immer sichtbar: einen Schritt zurück in der App; ganz am Anfang zur Startseite */}
+        <button type="button" className="zurueck" aria-label="Zurück" disabled={!tiefe() && !location.search}
+          onClick={() => (tiefe() ? history.back() : gehe(location.pathname, true))}>‹ Zurück</button>
         <img src={import.meta.env.BASE_URL + "logo.svg"} alt="" width={32} height={32} />
         <span className="kopf-titel">Illudex <small>{name}</small></span>
         <button type="button" className="abmelden" onClick={() => { localStorage.removeItem(NAME_KEY); setName(""); }}
