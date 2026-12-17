@@ -5,6 +5,9 @@ import { KartenRaster } from "./KartenRaster";
 import type { AnsichtProps } from "./props";
 
 const FILTER = ["Alle", "Fehlende", "Eigene"] as const;
+// letzte Dex-Nummer je Generation
+const GEN_ENDE = [151, 251, 386, 493, 649, 721, 809, 905, 1025];
+export const gen = (dex: number) => GEN_ENDE.findIndex(e => dex <= e) + 1;
 const suchtext = (t: string) => t.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 export function Illudex({ s, oeffnen }: AnsichtProps) {
@@ -14,6 +17,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   const [text, setText] = useState("");
   const [filter, setFilter] = useState<(typeof FILTER)[number]>("Alle");
   const [dex, setDex] = useState<number | null>(null);
+  const [generation, setGeneration] = useState(0); // 0 = alle
 
   useEffect(() => {
     setFehler(false);
@@ -21,12 +25,13 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   }, [versuch]);
 
   const eigene = useMemo(() => new Set((eintraege ?? []).filter(e => e.karten.some(k => s.hat(k.id))).map(e => e.dex)), [eintraege, s]);
+  const inGen = useMemo(() => (eintraege ?? []).filter(e => !generation || gen(e.dex) === generation), [eintraege, generation]);
   const sichtbar = useMemo(() => {
     const q = suchtext(text);
-    return (eintraege ?? []).filter(e =>
+    return inGen.filter(e =>
       (!q || suchtext(e.name).includes(q) || String(e.dex) === q.replace(/^#/, ""))
       && (filter === "Alle" || (filter === "Eigene") === eigene.has(e.dex)));
-  }, [eintraege, text, filter, eigene]);
+  }, [inGen, text, filter, eigene]);
 
   if (fehler) return <p className="fehler">Illudex konnte nicht geladen werden. <button onClick={() => setVersuch(v => v + 1)}>Nochmal</button></p>;
   if (!eintraege) return <p className="leise">Illudex lädt …</p>;
@@ -53,7 +58,11 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
         <div role="group" aria-label="Filter">
           {FILTER.map(f => <button key={f} type="button" aria-pressed={f === filter} onClick={() => setFilter(f)}>{f}</button>)}
         </div>
-        <span className="leise">{eigene.size} / {eintraege.length} Pokémon</span>
+        <select aria-label="Generation" value={generation} onChange={e => setGeneration(Number(e.target.value))}>
+          <option value={0}>Alle Gens</option>
+          {GEN_ENDE.map((_, i) => <option key={i} value={i + 1}>Gen {i + 1}</option>)}
+        </select>
+        <span className="leise">{inGen.filter(e => eigene.has(e.dex)).length} / {inGen.length} Pokémon</span>
       </div>
       <ul className="illu-raster">
         {sichtbar.map(e => {

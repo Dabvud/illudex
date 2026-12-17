@@ -60,3 +60,20 @@ test("Firebase nicht erreichbar: Meldung, Karten trotzdem da", async () => {
   expect(await screen.findByRole("button", { name: "#6 Glurak" })).toBeInTheDocument();
   expect(screen.getByRole("alert")).toHaveTextContent("Speichern gerade nicht möglich");
 });
+
+test("Filter nach Generation, Zähler je Gen", async () => {
+  const sp = speicherImSpeicher();
+  await sp.setzeBesitz("max", "sv03-223", true);
+  render(<App speicherFabrik={async () => sp} />);
+  const auswahl = await screen.findByRole("combobox", { name: "Generation" });
+  await userEvent.selectOptions(auswahl, "1");
+  expect(screen.getByText("1 / 2 Pokémon")).toBeInTheDocument(); // Glurak und Pikachu sind beide Gen 1
+  await userEvent.selectOptions(auswahl, "2");
+  expect(screen.getByText("0 / 0 Pokémon")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Glurak/ })).toBeNull();
+});
+
+test("Gen-Grenzen", async () => {
+  const { gen } = await import("../src/ansichten/Illudex");
+  expect([gen(151), gen(152), gen(494), gen(649), gen(650), gen(1025)]).toEqual([1, 2, 5, 5, 6, 9]);
+});
