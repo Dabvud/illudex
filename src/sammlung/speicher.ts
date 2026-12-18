@@ -8,6 +8,8 @@ export type Speicher = {
   loescheSeite(name: string, id: string): Promise<void>;
   /** Allgemeines Schreiben unter illudex/sammler/<name>/<teile…>; null löscht. Für Anzahl, Wunsch, Listen. */
   setze(name: string, teile: string[], wert: unknown): Promise<void>;
+  /** Anzahl Karten unter diesem Namen; null, wenn es den Namen noch nicht gibt. Für die Anmeldung (Tippfehler erkennen). */
+  zaehle(name: string): Promise<number | null>;
 };
 
 export const leer = (): Sammlung => ({ besitz: {}, seiten: {}, wunsch: {}, listen: {} });
@@ -37,6 +39,7 @@ export function spaeterSpeicher(echt: Promise<Speicher>): Speicher {
     speichereSeite: (...a) => echt.then(sp => sp.speichereSeite(...a)),
     loescheSeite: (...a) => echt.then(sp => sp.loescheSeite(...a)),
     setze: (...a) => echt.then(sp => sp.setze(...a)),
+    zaehle: name => echt.then(sp => sp.zaehle(name)),
   };
 }
 
@@ -66,6 +69,7 @@ export function speicherImSpeicher(start: Record<string, Sammlung> = {}): Speich
       if (wert === null) delete ziel[teile.at(-1)!]; else ziel[teile.at(-1)!] = structuredClone(wert);
       melde(name);
     },
+    async zaehle(name) { return daten.has(name) ? Object.keys(daten.get(name)!.besitz ?? {}).length : null; },
   };
 }
 
@@ -96,5 +100,10 @@ export async function firebaseSpeicher(): Promise<Speicher> {
     async speichereSeite(name, id, seite) { await anmelden(); await db.set(pfad(name, "seiten", id), seite); },
     async loescheSeite(name, id) { await anmelden(); await db.set(pfad(name, "seiten", id), null); },
     async setze(name, teile, wert) { await anmelden(); await db.set(pfad(name, ...teile), wert); },
+    async zaehle(name) {
+      await anmelden();
+      const snap = await db.get(pfad(name));
+      return snap.exists() ? Object.keys((snap.val() as { besitz?: object }).besitz ?? {}).length : null;
+    },
   };
 }

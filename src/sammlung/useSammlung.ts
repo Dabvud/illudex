@@ -6,6 +6,8 @@ import { leer, type Speicher } from "./speicher";
 export const FEHLER_SPEICHERN = "Speichern gerade nicht möglich";
 
 const CACHE = (name: string) => "illudex.stand." + name;
+/** Namen, die auf diesem Gerät schon eine Sammlung geöffnet haben (aus dem gemerkten Stand). */
+export const gemerkteNamen = () => Object.keys(localStorage).filter(k => k.startsWith(CACHE(""))).map(k => k.slice(CACHE("").length)).sort();
 export function gemerkterStand(name: string): Sammlung | null {
   try { const roh = name ? localStorage.getItem(CACHE(name)) : null; return roh ? { ...leer(), ...JSON.parse(roh) } : null; } catch { return null; }
 }

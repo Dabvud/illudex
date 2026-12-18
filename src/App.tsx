@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useState, useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, useRef } from "react";
 import type { Karte } from "./typen";
 import { firebaseSpeicher, spaeterSpeicher, speicherImSpeicher, type Speicher } from "./sammlung/speicher";
-import { gemerkterStand, useSammlung } from "./sammlung/useSammlung";
+import { gemerkterStand, gemerkteNamen, useSammlung } from "./sammlung/useSammlung";
 import { Anmeldung } from "./ansichten/Anmeldung";
 import { Illudex } from "./ansichten/Illudex";
 // Nur der Startbereich (Illudex) ist im ersten Paket; der Rest lädt beim ersten Öffnen
@@ -38,6 +38,10 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
   // Neuer Reiter beginnt leer; Ansichten legen ihre eigenen Schlüssel dazu
   const setReiter = (r: Reiter) => gehe(location.pathname + "?r=" + r.toLowerCase());
   const [speicher, setSpeicher] = useState<Speicher | null>(null);
+  // Eine Verbindung für Anmeldung und App: die Prüfung beim Namen wärmt Firebase schon vor
+  const fabrik = useRef<Promise<Speicher> | null>(null);
+  const holeSpeicher = useCallback(() => (fabrik.current ??= speicherFabrik()), [speicherFabrik]);
+  const zaehle = useCallback((n: string) => holeSpeicher().then(sp => sp.zaehle(n)), [holeSpeicher]);
   // standbild: Sammlung zum Öffnen-Zeitpunkt – der Hintergrund bleibt ruhig, während man im Fenster ändert
   const [dialog, setDialog] = useState<{ karte: Karte; liste?: Karte[]; standbild: ReturnType<typeof useSammlung> } | null>(null);
   const [offline, setOffline] = useState(false);
@@ -54,12 +58,12 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
     if (!name || speicher) return;
     // Ohne Firebase Karten trotzdem zeigen; Häkchen gelten dann nur bis zum Neuladen.
     // Sofort benutzbar (Ansicht wartet nicht auf die Firebase-Module); ohne Firebase mit dem letzten Stand im Arbeitsspeicher
-    setSpeicher(spaeterSpeicher(speicherFabrik().catch(() => {
+    setSpeicher(spaeterSpeicher(holeSpeicher().catch(() => {
       setOffline(true);
       const g = gemerkterStand(name);
       return speicherImSpeicher(g ? { [name]: g } : {});
     })));
-  }, [name, speicher, speicherFabrik]);
+  }, [name, speicher, holeSpeicher]);
 
   // Fenster hat einen eigenen Verlaufseintrag: Zurück (Handy-Geste, Browser) schließt erst das Fenster
   useEffect(() => {
@@ -97,7 +101,8 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
   useEffect(() => { if (ersterReiter.current) ersterReiter.current = false; else ueberschrift.current?.focus({ preventScroll: true }); }, [reiter]);
   const schliessen = () => { if ((history.state as { dialog?: true } | null)?.dialog) history.back(); else setDialog(null); };
 
-  if (!name) return <Anmeldung anmelden={n => { localStorage.setItem(NAME_KEY, n); setName(n); }} />;
+  if (!name) return <Anmeldung anmelden={n => { localStorage.setItem(NAME_KEY, n); setName(n); }}
+    zaehle={zaehle} bekannte={gemerkteNamen()} />;
 
   const props = speicher && { name, speicher, s: dialog?.standbild ?? s, oeffnen };
   return (
