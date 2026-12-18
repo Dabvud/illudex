@@ -33,7 +33,7 @@ export function Kacheln({ karten, s, oeffnen, gross = false, herz }: {
   // Set-Kürzel (z. B. MEW) neben der Nummer, damit gleiche Namen unterscheidbar sind
   const [kurz, setKurz] = useState<Map<string, string>>(new Map());
   useEffect(() => {
-    ladeJson<SetInfo[]>("sets.json").then(l => setKurz(new Map(l.flatMap(s => s.teile.map(t => [t, s.kuerzel ?? ""] as const)))), () => {});
+    ladeJson<SetInfo[]>("sets.json").then(l => setKurz(new Map(l.flatMap(s => (s.teile ?? [s.id]).map(t => [t, s.kuerzel ?? ""] as const)))), () => {});
   }, []);
   return (
     <ul className={"raster" + (gross ? " illu-gross" : "")}>
