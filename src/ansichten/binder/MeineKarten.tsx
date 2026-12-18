@@ -1,7 +1,7 @@
 import { Skelett } from "../Skelett";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { bildKlein, ladeAlle, ladeJson } from "../../daten/laden";
-import { illudexReihenfolge } from "../../daten/namen";
+import { illudexReihenfolge } from "../../daten/reihe";
 import { form, formen } from "../../daten/form";
 import namen from "../../daten/pokemon_namen.json";
 import { euro, preis, usePreisStand } from "../../daten/preise";

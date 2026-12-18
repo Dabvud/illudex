@@ -25,9 +25,24 @@ function normalisiere(wert: unknown): Sammlung {
   return { besitz: { ...(w.besitz ?? {}) }, seiten, wunsch: { ...(w.wunsch ?? {}) }, listen };
 }
 
-/** Für Tests und als Notbehelf: alles nur im Arbeitsspeicher. */
-export function speicherImSpeicher(): Speicher {
-  const daten = new Map<string, Sammlung>();
+/** Speicher, der sofort benutzbar ist, während der echte (Firebase) noch lädt: alles wartet auf ihn, nichts geht verloren. */
+export function spaeterSpeicher(echt: Promise<Speicher>): Speicher {
+  return {
+    beobachte(name, cb, fehler) {
+      let aus = () => {}, beendet = false;
+      echt.then(sp => { if (!beendet) aus = sp.beobachte(name, cb, fehler); });
+      return () => { beendet = true; aus(); };
+    },
+    setzeBesitz: (...a) => echt.then(sp => sp.setzeBesitz(...a)),
+    speichereSeite: (...a) => echt.then(sp => sp.speichereSeite(...a)),
+    loescheSeite: (...a) => echt.then(sp => sp.loescheSeite(...a)),
+    setze: (...a) => echt.then(sp => sp.setze(...a)),
+  };
+}
+
+/** Für Tests und als Notbehelf: alles nur im Arbeitsspeicher (optional mit Startstand je Name). */
+export function speicherImSpeicher(start: Record<string, Sammlung> = {}): Speicher {
+  const daten = new Map<string, Sammlung>(Object.entries(structuredClone(start)));
   const hoerer = new Map<string, Set<(s: Sammlung) => void>>();
   const melde = (name: string) => hoerer.get(name)?.forEach(cb => cb(normalisiere(structuredClone(daten.get(name)))));
   const mit = (name: string) => daten.get(name) ?? (daten.set(name, leer()), daten.get(name)!);

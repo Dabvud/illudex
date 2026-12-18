@@ -1,17 +1,18 @@
-import { useEffect, useState, useRef } from "react";
+import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import type { Karte } from "./typen";
-import { firebaseSpeicher, speicherImSpeicher, type Speicher } from "./sammlung/speicher";
-import { useSammlung } from "./sammlung/useSammlung";
+import { firebaseSpeicher, spaeterSpeicher, speicherImSpeicher, type Speicher } from "./sammlung/speicher";
+import { gemerkterStand, useSammlung } from "./sammlung/useSammlung";
 import { Anmeldung } from "./ansichten/Anmeldung";
 import { Illudex } from "./ansichten/Illudex";
-import { Katalog } from "./ansichten/Katalog";
-import { MeineSammlung } from "./ansichten/MeineSammlung";
-import { Binder } from "./ansichten/Binder";
+// Nur der Startbereich (Illudex) ist im ersten Paket; der Rest lädt beim ersten Öffnen
+const Katalog = lazy(() => import("./ansichten/Katalog").then(m => ({ default: m.Katalog })));
+const MeineSammlung = lazy(() => import("./ansichten/MeineSammlung").then(m => ({ default: m.MeineSammlung })));
+const Binder = lazy(() => import("./ansichten/Binder").then(m => ({ default: m.Binder })));
+const KartenDialog = lazy(() => import("./ansichten/KartenDialog").then(m => ({ default: m.KartenDialog })));
 import { useOrt, gehe, tiefe } from "./ort";
 import type { Aenderung } from "./hinweis";
 import { kartenSchluessel } from "./sammlung/schluessel";
-import { ladeAlle, ladeJson } from "./daten/laden";
-import { KartenDialog } from "./ansichten/KartenDialog";
+import { ladeJson } from "./daten/laden";
 
 // Reiter wie die Bereiche in Bisasaldo; der aktive steht in der Adresse (?r=…)
 const REITER = ["Illudex", "Katalog", "Sammlung", "Binder"] as const;
@@ -40,18 +41,24 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
   // standbild: Sammlung zum Öffnen-Zeitpunkt – der Hintergrund bleibt ruhig, während man im Fenster ändert
   const [dialog, setDialog] = useState<{ karte: Karte; liste?: Karte[]; standbild: ReturnType<typeof useSammlung> } | null>(null);
   const [offline, setOffline] = useState(false);
-  const s = useSammlung(speicher, name);
+  const s = useSammlung(speicher, name, !offline);
 
   // Große Daten schon laden, während Firebase sich anmeldet (Puffer verhindert Doppelabrufe)
   useEffect(() => {
     if (!name) return;
     ladeJson("illudex.json").catch(() => {});
-    if (localStorage.getItem("illudex.basis") !== "0") ladeAlle().catch(() => {});
+    // Nur was der Start braucht; die große Suche (suche.json) lädt die Ansicht später nach, damit sie den Bildern keine Leitung wegnimmt
+    if (localStorage.getItem("illudex.basis") !== "0") ladeJson("bulk.json").catch(() => {});
   }, [name]);
   useEffect(() => {
     if (!name || speicher) return;
     // Ohne Firebase Karten trotzdem zeigen; Häkchen gelten dann nur bis zum Neuladen.
-    speicherFabrik().then(setSpeicher, () => { setSpeicher(speicherImSpeicher()); setOffline(true); });
+    // Sofort benutzbar (Ansicht wartet nicht auf die Firebase-Module); ohne Firebase mit dem letzten Stand im Arbeitsspeicher
+    setSpeicher(spaeterSpeicher(speicherFabrik().catch(() => {
+      setOffline(true);
+      const g = gemerkterStand(name);
+      return speicherImSpeicher(g ? { [name]: g } : {});
+    })));
   }, [name, speicher, speicherFabrik]);
 
   // Fenster hat einen eigenen Verlaufseintrag: Zurück (Handy-Geste, Browser) schließt erst das Fenster
@@ -85,6 +92,9 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
     return () => { removeEventListener("illudex-aenderung", neu); clearTimeout(uhr); };
   }, []);
   useEffect(() => { document.title = reiter === "Illudex" ? "Illudex" : `${reiter} – Illudex`; }, [reiter]);
+  // Reiterwechsel: Fokus auf die Überschrift der neuen Ansicht (Screenreader hören, wo sie sind); nicht beim Start
+  const ueberschrift = useRef<HTMLHeadingElement>(null), ersterReiter = useRef(true);
+  useEffect(() => { if (ersterReiter.current) ersterReiter.current = false; else ueberschrift.current?.focus({ preventScroll: true }); }, [reiter]);
   const schliessen = () => { if ((history.state as { dialog?: true } | null)?.dialog) history.back(); else setDialog(null); };
 
   if (!name) return <Anmeldung anmelden={n => { localStorage.setItem(NAME_KEY, n); setName(n); }} />;
@@ -105,7 +115,7 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
       </header>
       {offline ? <p className="fehler" role="alert">Keine Verbindung zum Speicher – Änderungen gelten nur bis zum Neuladen.</p>
         : s.fehler && <p className="fehler" role="alert">{s.fehler}</p>}
-      <main>
+      <main><h1 className="nur-sr" tabIndex={-1} ref={ueberschrift}>{reiter}</h1><Suspense fallback={<p className="leise laden" role="status">Lädt …</p>}>
         {s.ladeFehler ? <div className="fehler laden" role="alert"><p>Sammlung konnte nicht geladen werden. Deine Karten sind nicht weg – bitte Verbindung prüfen.</p>
             <button type="button" onClick={s.neuLaden}>Erneut versuchen</button></div>
           : !props || !s.geladen ? <p className="leise laden" role="status">Sammlung wird geladen …</p>
@@ -113,7 +123,7 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
           : reiter === "Katalog" ? <Katalog {...props} />
           : reiter === "Sammlung" ? <MeineSammlung {...props} />
           : <Binder {...props} />}
-      </main>
+      </Suspense></main>
       {hinweis && <div className="hinweis" role="status">
         <span>{hinweis.text}</span>
         <button type="button" onClick={() => { hinweis.zurueck(); setHinweis(null); }}>Rückgängig</button>
@@ -125,7 +135,7 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
             <Symbol d={SYMBOL[r]} />{r}</button>
         ))}
       </nav>
-      {dialog && <KartenDialog karte={dialog.karte} liste={dialog.liste} schliessen={schliessen} s={s} speicher={speicher} name={name} />}
+      {dialog && <Suspense fallback={null}><KartenDialog karte={dialog.karte} liste={dialog.liste} schliessen={schliessen} s={s} speicher={speicher} name={name} /></Suspense>}
     </div>
   );
 }

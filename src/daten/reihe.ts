@@ -13,3 +13,6 @@ export const suchtext = (t: string) => t.normalize("NFKD").replace(/\p{M}/gu, ""
 /** Ganze Entwicklungsreihe (public/daten/reihen.json aus scripts/pokeapi.ts); ohne Eintrag nur das Pokémon selbst. */
 export const ladeReihe = (dex: number) =>
   ladeJson<Record<string, number[]>>("reihen.json").then(r => r[dex] ?? [dex]);
+
+/** Illudex-Reihenfolge: Victini (494) steht am Ende von Gen 5. */
+export const illudexReihenfolge = (dex: number): number => (dex === 494 ? 649.5 : dex);

@@ -30,3 +30,26 @@
   .binder-buch .binder-raster { padding: .35em; gap: .3em; }
   .binder-entfernen { padding-inline: .2em; }
 }
+
+.binder-auswahl {
+  position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 42rem); max-width: 100%; max-height: 70dvh;
+  background: var(--grund); color: var(--text); border: 1px solid var(--linie); border-radius: 16px 16px 0 0;
+  padding: .8rem .8rem max(.8rem, env(safe-area-inset-bottom)); overscroll-behavior: contain;
+}
+.binder-auswahl[open] { display: flex; flex-direction: column; gap: .6rem; }
+.binder-auswahl::backdrop { background: rgb(0 0 0 / 55%); }
+.binder-auswahl strong { color: #f0c040; margin-right: auto; }
+.binder-auswahl button, .binder-auswahl input[type=search] { min-height: 44px; min-width: 44px; }
+.binder-auswahl input { flex: 1; width: 0; }
+.binder-vorschau {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(28%, 7rem), 1fr)); gap: .5rem;
+  overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: .2rem;
+}
+.binder-vorschau button { position: relative; width: 100%; height: 100%; padding: .25rem; font-size: .85rem; overflow-wrap: anywhere; }
+.binder-vorschau img, .binder-vorschau .binder-ohne-bild {
+  display: block; width: 100%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 4px; margin-bottom: .3rem;
+}
+.binder-vorschau small { display: block; color: var(--leise); }
+.binder-vorschau button:disabled { opacity: 1; }
+.binder-vorschau button:disabled img { opacity: .45; }
+.binder-vorschau button > small { position: absolute; inset: 25% 0 auto; background: var(--grund); color: var(--text); padding: .3rem; }

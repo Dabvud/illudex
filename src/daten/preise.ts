@@ -8,8 +8,8 @@ const centAus = (w: unknown) => (typeof w === "number" && w > 0 ? Math.round(w *
 /** Marktpreis in Cent wie Bisasaldo (avg7, sonst trend, sonst avg30); undefined = unbekannt. */
 export const preis = (k: Karte) => (live.has(k.id) ? live.get(k.id)!.cent : k.cent);
 export const preis30 = (k: Karte) => (live.has(k.id) ? live.get(k.id)!.cent30 : k.cent30);
-export const euro = (cent: number | undefined) =>
-  cent === undefined ? "–" : (cent / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+const EURO = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }); // einmal bauen: toLocaleString je Aufruf kostete Sekunden
+export const euro = (cent: number | undefined) => (cent === undefined ? "–" : EURO.format(cent / 100));
 
 /** Holt aktuelle Cardmarket-Preise für die Karten (höchstens 8 gleichzeitig); meldet Fortschritt. */
 export async function aktualisierePreise(karten: Karte[], fortschritt?: (fertig: number, gesamt: number) => void) {

@@ -5,10 +5,12 @@ const puffer = new Map<string, Promise<unknown>>();
 /** Datei aus public/daten/, einmal je Sitzung geladen. */
 export function ladeJson<T>(pfad: string): Promise<T> {
   if (!puffer.has(pfad)) {
-    const p = fetch(import.meta.env.BASE_URL + "daten/" + pfad).then(r => {
+    const holen = () => fetch(import.meta.env.BASE_URL + "daten/" + pfad).then(r => {
       if (!r.ok) throw new Error(`Daten fehlen: ${pfad}`);
       return r.json();
     });
+    // Ein zweiter Versuch: direkt nach einem Update kann ein Abruf beim Wechsel des Service Workers scheitern
+    const p = holen().catch(() => new Promise(r => setTimeout(r, 800)).then(holen));
     p.catch(() => puffer.delete(pfad)); // nächster Versuch darf neu laden
     puffer.set(pfad, p);
   }

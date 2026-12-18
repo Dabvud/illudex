@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import type { IlludexEintrag, Karte } from "../typen";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { IlludexEintrag, Karte, SetInfo } from "../typen";
 import { bildGross, bildKlein, ladeAlle, ladeJson } from "../daten/laden";
 import { euro, preis, usePreisStand } from "../daten/preise";
 import { GENERATIONEN, dexText, inGen, kartenText, suchtext } from "../daten/reihe";
@@ -30,6 +30,11 @@ const centAus = (text: string) => {
 export function Kacheln({ karten, s, oeffnen, gross = false, herz }: {
   karten: Karte[]; s: S; oeffnen: AnsichtProps["oeffnen"]; gross?: boolean; herz: (k: Karte) => boolean;
 }) {
+  // Set-Kürzel (z. B. MEW) neben der Nummer, damit gleiche Namen unterscheidbar sind
+  const [kurz, setKurz] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    ladeJson<SetInfo[]>("sets.json").then(l => setKurz(new Map(l.flatMap(s => s.teile.map(t => [t, s.kuerzel ?? ""] as const)))), () => {});
+  }, []);
   return (
     <ul className={"raster" + (gross ? " illu-gross" : "")}>
       {karten.map(k => {
@@ -44,7 +49,7 @@ export function Kacheln({ karten, s, oeffnen, gross = false, herz }: {
               {meins && <span className="haken" aria-hidden>✓</span>}
             </button>
             <div className="karte-zeile">
-              <span className="karte-name">{k.name} <small>{k.nr}</small></span>
+              <span className="karte-name">{k.name} <small>{kurz.get(k.set) ? kurz.get(k.set) + " " : ""}{k.nr}</small></span>
             </div>
             <KartenAktionen k={k} meins={meins} umschalten={s.umschalten} gewuenscht={gewuenscht}
               umschaltenWunsch={herz(k) || gewuenscht ? s.umschaltenWunsch : undefined} />
@@ -67,12 +72,24 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   // Bulk (normale Karten für Pokémon ohne Vollbild) ist an, bis man es ausschaltet
   const [basis, setBasis] = useState(() => localStorage.getItem(BASIS_KEY) !== "0");
   const [alle, setAlle] = useState<Karte[] | null>(null);
+  const [bulk, setBulk] = useState<{ dex: number; karten: Karte[] }[] | null>(null);
   const [panel, setPanel] = useState<"alle" | "budget" | null>(null);
   const [budgetText, setBudgetText] = useState(() => localStorage.getItem(BUDGET_KEY) ?? "");
   const [abgewaehlt, setAbgewaehlt] = useState(new Set<number>());
   const [nurFehlendeDetail, setNurFehlendeDetail] = useState(false);
   const generation = Number(ort.gen) || 0;
   const dex = Number(ort.dex) || null;
+  // Nur sichtbare Felder bauen (alle 1025 auf einmal kosteten am Handy Sekunden Layout); beim Scrollen nachladen
+  const SCHRITT = 36;
+  const [limit, setLimit] = useState(SCHRITT);
+  const waechter = useRef<HTMLLIElement>(null);
+  useEffect(() => { setLimit(SCHRITT); }, [generation, filter, text]);
+  useEffect(() => {
+    if (!waechter.current || typeof IntersectionObserver === "undefined") return;
+    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) setLimit(n => n + SCHRITT * 2); }, { rootMargin: "800px" });
+    o.observe(waechter.current);
+    return () => o.disconnect();
+  });
 
   useEffect(() => {
     setFehler(false);
@@ -80,9 +97,12 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   }, [versuch]);
   // Normale Karten erst laden, wenn der Schalter an ist (suche.json ist groß)
   const [alleFehler, setAlleFehler] = useState(false);
+  useEffect(() => { if (basis && !bulk) ladeJson<{ dex: number; karten: Karte[] }[]>("bulk.json").then(setBulk, () => {}); }, [basis, bulk]);
   useEffect(() => {
-    if ((basis || dex) && !alle && !alleFehler)
-      ladeAlle().then(setAlle, () => { setAlleFehler(true); s.setFehler("Normale Karten konnten nicht geladen werden"); });
+    if (!(basis || dex) || alle || alleFehler) return;
+    // In der Übersicht braucht es die Suche nur für Zusatz-Zähler: erst nach den ersten Bildern holen
+    const t = setTimeout(() => ladeAlle().then(setAlle, () => { setAlleFehler(true); s.setFehler("Normale Karten konnten nicht geladen werden"); }), dex ? 0 : 1500);
+    return () => clearTimeout(t);
   }, [basis, dex, alle, alleFehler, s]);
   // Zurück aus einem Pokémon: dort weiter, wo es in der Liste steht
   const [zuletzt, setZuletzt] = useState<number | null>(null);
@@ -93,12 +113,13 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
 
   // Mit Bulk: Pokémon ohne jede Vollbild-Karte bekommen ein Feld mit ihren normalen Karten (Bisasaldo: „nur normale Karten“)
   const liste = useMemo<(IlludexEintrag & { bulk?: true })[]>(() => {
-    if (!eintraege || !basis || !alle) return eintraege ?? [];
-    const da = new Set(eintraege.map(e => e.dex)), m = new Map<number, Karte[]>();
-    for (const k of alle) for (const d of k.dex ?? []) if (!da.has(d) && d <= namen.length) m.set(d, [...(m.get(d) ?? []), k]);
+    if (!eintraege || !basis || !(bulk || alle)) return eintraege ?? [];
+    const da = new Set(eintraege.map(e => e.dex)), m = new Map<number, Karte[]>(bulk?.map(b => [b.dex, b.karten]));
+    // Ersatz, falls bulk.json fehlt: aus allen Karten ableiten
+    if (!bulk) for (const k of alle!) for (const d of k.dex ?? []) if (!da.has(d) && d <= namen.length) m.set(d, [...(m.get(d) ?? []), k]);
     return [...eintraege, ...[...m].map(([d, karten]) => ({ dex: d, name: namen[d - 1], karten, bulk: true as const }))]
       .sort((a, b) => a.dex - b.dex);
-  }, [eintraege, basis, alle]);
+  }, [eintraege, basis, alle, bulk]);
   const zeilen = useMemo(() => liste.map(e => {
     const eigene = e.karten.filter(k => s.hat(k.id));
     const ab = eigene.length ? undefined : guenstigste(e.karten);
@@ -117,7 +138,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
 
   if (fehler) return <p className="fehler">Illudex konnte nicht geladen werden. <button onClick={() => setVersuch(v => v + 1)}>Nochmal</button></p>;
   // Mit Bulk erst zeigen, wenn alles da ist – sonst sortieren sich Felder unter dem Finger neu ein
-  if (!eintraege || (basis && !alle && !alleFehler)) return (
+  if (!eintraege || (basis && !bulk && !alle && !alleFehler)) return (
     <ul className="illu-raster" aria-busy="true" aria-label="Illudex lädt">
       {Array.from({ length: 9 }, (_, i) => <li key={i} className="illu-feld skelett" />)}
     </ul>
@@ -203,7 +224,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
         <label><input type="checkbox" checked={basis}
           onChange={e => { setBasis(e.target.checked); localStorage.setItem(BASIS_KEY, e.target.checked ? "1" : "0"); }} /> Bulk zeigen (Pokémon ohne Vollbild mit normaler Karte)</label>
       </div>
-      <p className="illu-werte">{inGeneration.filter(hatEine).length}/{inGeneration.length} Pokémon · {kartenText(eigeneKarten.size)} · Wert ~{euro(wert)}</p>
+      <p className="illu-werte" aria-live="polite">{inGeneration.filter(hatEine).length}/{inGeneration.length} Pokémon · {kartenText(eigeneKarten.size)} · Wert ~{euro(wert)}</p>
       <div className="illu-aktionen">
         <span className="leise">Fehlen {fehlend.length} · günstigst zusammen ~{euro([...new Map(mitPreis.map(z => [z.ab!.id, preis(z.ab!)!])).values()].reduce((x, p) => x + p, 0))}
           {fehlend.length > mitPreis.length && ` · ${fehlend.length - mitPreis.length} ohne Preis`}</span>
@@ -246,7 +267,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
         </div>
       )}
       <ul className="illu-raster">
-        {sichtbar.map(({ e, eigene, ab, titel }) => {
+        {sichtbar.slice(0, Math.max(limit, zuletzt ? sichtbar.findIndex(z => z.e.dex === zuletzt) + SCHRITT : 0)).map(({ e, eigene, ab, titel }) => {
           const bulk = "bulk" in e;
           const normal = eigene.length || bulk ? undefined : normale.get(e.dex)?.[0];
           const bildKarte = titel ?? normal ?? e.karten[0];
@@ -273,6 +294,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
         })}
       </ul>
       {!sichtbar.length && <p className="leise">Nichts gefunden.</p>}
+      {sichtbar.length > limit && <ul className="illu-raster"><li ref={waechter} className="illu-feld skelett" aria-hidden="true" /></ul>}
     </section>
   );
 }

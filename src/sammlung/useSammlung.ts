@@ -5,19 +5,29 @@ import { leer, type Speicher } from "./speicher";
 
 export const FEHLER_SPEICHERN = "Speichern gerade nicht möglich";
 
-export function useSammlung(speicher: Speicher | null, name: string) {
+const CACHE = (name: string) => "illudex.stand." + name;
+export function gemerkterStand(name: string): Sammlung | null {
+  try { const roh = name ? localStorage.getItem(CACHE(name)) : null; return roh ? { ...leer(), ...JSON.parse(roh) } : null; } catch { return null; }
+}
+
+/** merken=false (offline, nur Arbeitsspeicher): Stand nicht auf dem Gerät ablegen, er ginge beim Neuladen verloren. */
+export function useSammlung(speicher: Speicher | null, name: string, merken = true) {
   const [sammlung, setSammlung] = useState<Sammlung>(leer);
   const [fehler, setFehler] = useState<string | null>(null);
   const [geladen, setGeladen] = useState(false); // erster Stand da – vorher nicht „leere Sammlung“ zeigen
   const [ladeFehler, setLadeFehler] = useState(false); // erster Abruf gescheitert: nicht als leere Sammlung zeigen
   const [versuch, setVersuch] = useState(0);
   useEffect(() => {
-    setSammlung(leer()); setGeladen(false); setLadeFehler(false);
+    // Letzter Stand auf dem Gerät: sofort zeigen (spart am Handy ~1 s Firebase-Anmeldung), Firebase gleicht danach ab
+    const gemerkt = gemerkterStand(name);
+    setSammlung(gemerkt ?? leer()); setGeladen(!!gemerkt); setLadeFehler(false);
     if (!speicher || !name) return;
-    let da = false;
-    return speicher.beobachte(name, s => { da = true; setSammlung(s); setFehler(null); setGeladen(true); setLadeFehler(false); },
-      () => { if (da) setFehler(FEHLER_SPEICHERN); else setLadeFehler(true); });
-  }, [speicher, name, versuch]);
+    let da = !!gemerkt; // mit gemerktem Stand ist ein Verbindungsfehler kein „nicht geladen“
+    return speicher.beobachte(name, s => {
+      da = true; setSammlung(s); setFehler(null); setGeladen(true); setLadeFehler(false);
+      if (merken) try { localStorage.setItem(CACHE(name), JSON.stringify(s)); } catch { /* Speicher voll: dann ohne Schnellstart */ }
+    }, () => { if (da) setFehler(FEHLER_SPEICHERN); else setLadeFehler(true); });
+  }, [speicher, name, versuch, merken]);
   const neuLaden = useCallback(() => setVersuch(v => v + 1), []);
   const hat = useCallback((id: string) => Boolean(sammlung.besitz[kartenSchluessel(id)]), [sammlung]);
   const umschalten = useCallback((id: string) => {

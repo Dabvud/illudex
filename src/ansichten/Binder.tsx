@@ -1,12 +1,13 @@
 import { Skelett } from "./Skelett";
-import { useEffect, useMemo, useState } from "react";
-import type { BinderSeite, Karte } from "../typen";
-import { bildKlein, ladeAlle } from "../daten/laden";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { BinderSeite, Karte, SetInfo } from "../typen";
+import { bildKlein, ladeAlle, ladeJson } from "../daten/laden";
 import { FEHLER_SPEICHERN } from "../sammlung/useSammlung";
 import type { AnsichtProps } from "./props";
 
-import { suchtext } from "../daten/suche";
-import { useOrt } from "../ort";
+import { preis } from "../daten/preise";
+import { sucheKarten } from "../daten/suche";
+import { tiefe, useOrt } from "../ort";
 import { MeineKarten } from "./binder/MeineKarten";
 import { Listen } from "./binder/Listen";
 import "../stil/binder.css";
@@ -35,7 +36,8 @@ function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
   const [eingabe, setEingabe] = useState<Eingabe>(null);
   const [fach, setFach] = useState<number | null>(null);
   const [suchen, setSuchen] = useState(false);
-  const [frage, setFrage] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [schreibt, setSchreibt] = useState(false);
   const [alle, setAlle] = useState<Karte[] | null>(null);
   const [ladeFehler, setLadeFehler] = useState(false);
 
@@ -53,23 +55,49 @@ function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
   const speichern = (id: string, neu: BinderSeite) =>
     speicher.speichereSeite(name, id, neu).catch(() => s.setFehler(FEHLER_SPEICHERN));
 
-  const fachWaehlen = (i: number | null) => { setFach(i); setSuchen(i !== null && !seite?.faecher[i]); setFrage(""); };
-  const fachSetzen = (wert: string | null) => {
-    if (!aktiv || fach === null) return;
-    const faecher = [...aktiv[1].faecher];
-    faecher[fach] = wert;
-    speichern(aktiv[0], { ...aktiv[1], faecher });
-    fachWaehlen(null);
-  };
+  const offen = fach !== null;
+  useEffect(() => {
+    if (!offen) return;
+    const blatt = dialog.current!;
+    if (blatt.showModal) blatt.showModal();
+    else blatt.open = true;
+    blatt.querySelector("input")?.focus();
+    const zu = () => setFach(null);
+    const taste = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); history.back(); } };
+    addEventListener("keydown", taste);
+    addEventListener("popstate", zu);
+    return () => {
+      removeEventListener("keydown", taste);
+      removeEventListener("popstate", zu);
+      blatt.close?.();
+    };
+  }, [offen]);
 
-  const treffer = useMemo(() => {
-    const q = suchtext(frage.trim());
-    if (q.length < 2 || !alle) return [];
-    // mehrere Wörter: „pikachu 58“ oder „glurak sv03“ grenzt gleichnamige Karten ein
-    const woerter = q.split(/\s+/);
-    const passend = alle.filter(k => { const t = suchtext(`${k.name} ${k.nr} ${k.set}`); return woerter.every(w => t.includes(w)); });
-    return [...passend.filter(k => s.hat(k.id)), ...passend.filter(k => !s.hat(k.id))].slice(0, 40);
-  }, [frage, alle, s]);
+  const fachWaehlen = (i: number) => {
+    // „Ansehen“ übernimmt denselben Verlaufseintrag im Kartendialog.
+    history.pushState({ tiefe: tiefe() + 1, dialog: true }, "", location.href);
+    setFach(i);
+    setSuchen(!seite.faecher[i]);
+  };
+  const fachSetzen = async (wert: string | null) => {
+    if (!aktiv || fach === null || schreibt) return;
+    const blatt = dialog.current;
+    const faecher = [...seite.faecher];
+    faecher[fach] = wert;
+    setSchreibt(true);
+    try {
+      await speicher.speichereSeite(name, aktiv[0], { ...seite, faecher });
+      if (blatt !== dialog.current) return;
+      const frei = faecher.indexOf(null, fach + 1);
+      const weiter = frei < 0 ? faecher.indexOf(null) : frei;
+      if (wert && weiter >= 0) setFach(weiter);
+      else history.back();
+    } catch {
+      s.setFehler(FEHLER_SPEICHERN);
+    } finally {
+      setSchreibt(false);
+    }
+  };
 
   const eingabeBestaetigen = () => {
     if (!eingabe || eingabe.art === "loeschen") return;
@@ -84,7 +112,7 @@ function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
   };
   const loeschen = () => {
     if (aktiv) speicher.loescheSeite(name, aktiv[0]).catch(() => s.setFehler(FEHLER_SPEICHERN));
-    setAktivId(null); setEingabe(null); fachWaehlen(null);
+    setAktivId(null); setEingabe(null);
   };
 
   const namensFeld = eingabe && eingabe.art !== "loeschen" && (
@@ -115,7 +143,7 @@ function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
       <div className="binder-seiten" role="group" aria-label="Binderseiten">
         {seiten.map(([id, sz]) => (
           <button key={id} type="button" aria-pressed={id === aktiv[0]}
-                  onClick={() => { setAktivId(id); setEingabe(null); fachWaehlen(null); }}>{sz.name}</button>
+                  onClick={() => { setAktivId(id); setEingabe(null); }}>{sz.name}</button>
         ))}
       </div>
       <div className="binder-werkzeug">
@@ -141,7 +169,7 @@ function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
             <li key={i}>
               <button type="button" aria-label={id ? `Fach ${i + 1}: ${k?.name ?? id}` : `Fach ${i + 1}: leer`}
                       className={"binder-fach" + (id ? "" : " binder-leer") + (id && s.hat(id) ? " binder-eigen" : "") + (fach === i ? " binder-aktiv" : "")}
-                      onClick={() => fachWaehlen(fach === i ? null : i)}>
+                      onClick={() => fachWaehlen(i)}>
                 {!id ? <span aria-hidden>+</span>
                   : bild ? <img src={bild} alt="" loading="lazy" />
                   : <span className="binder-platzhalter">{k ? k.name : id}</span>}
@@ -152,39 +180,76 @@ function MeineSeiten({ name, speicher, s, oeffnen }: AnsichtProps) {
         })}
       </ol>
 
-      {fach !== null && gewaehlt && !suchen && (
-        <div className="binder-aktionen">
-          <button type="button" onClick={() => setSuchen(true)}>Ersetzen</button>
-          <button type="button" onClick={() => fachSetzen(null)}>Fach leeren</button>
-          <button type="button" disabled={!gewaehlteKarte} onClick={() => gewaehlteKarte && oeffnen(gewaehlteKarte)}>Groß ansehen</button>
-        </div>
-      )}
-      {fach !== null && suchen && (
-        <div className="binder-suche">
-          <label>Karte für Fach {fach + 1} suchen
-            <input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          autoFocus value={frage} placeholder="Name, auch mit Nummer: Pikachu 58" onChange={e => setFrage(e.target.value)} />
-          </label>
-          {ladeFehler && <p className="leise">Kartenliste konnte nicht geladen werden.</p>}
-          {!alle && !ladeFehler && <Skelett />}
-          {alle && frage.trim().length >= 2 && !treffer.length && <p className="leise">Keine Treffer.</p>}
-          <ul className="binder-treffer" aria-label="Treffer">
-            {treffer.map(k => {
-              const bild = bildKlein(k);
-              return (
-                <li key={k.id}>
-                  <button type="button" onClick={() => fachSetzen(k.id)}>
-                    {bild ? <img src={bild} alt="" loading="lazy" /> : <span className="binder-ohne-bild" />}
-                    <span>{k.name} <small>{k.set} {k.nr}</small></span>
-                    {s.hat(k.id) && <span className="binder-haken" aria-label="im Besitz">✓</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <button type="button" onClick={() => fachWaehlen(null)}>Abbrechen</button>
-        </div>
+      {fach !== null && (
+        <dialog ref={dialog} className="binder-auswahl" role="dialog"
+                aria-label={suchen ? `Karte für Fach ${fach + 1} wählen` : `Fach ${fach + 1}`}
+                onCancel={e => { e.preventDefault(); history.back(); }}>
+          <div className="binder-aktionen">
+            <strong aria-live="polite" aria-atomic="true">Fach {fach + 1} von 9</strong>
+            <button type="button" onClick={() => history.back()}>Fertig</button>
+          </div>
+          {s.fehler && <p role="alert">{s.fehler}</p>}
+          {suchen ? <Kartenauswahl alle={alle} ladeFehler={ladeFehler} hat={s.hat} belegt={belegt}
+                                  schreibt={schreibt} einsetzen={fachSetzen} /> : (
+            <div className="binder-aktionen">
+              <button type="button" disabled={!gewaehlteKarte} onClick={() => {
+                if (gewaehlteKarte) { setFach(null); oeffnen(gewaehlteKarte); }
+              }}>Ansehen</button>
+              <button type="button" onClick={() => setSuchen(true)}>Ersetzen</button>
+              <button type="button" disabled={schreibt} onClick={() => fachSetzen(null)}>Leeren</button>
+            </div>
+          )}
+        </dialog>
       )}
     </section>
   );
+}
+
+function Kartenauswahl({ alle, ladeFehler, hat, belegt, schreibt, einsetzen }: {
+  alle: Karte[] | null; ladeFehler: boolean; hat: (id: string) => boolean;
+  belegt: string[]; schreibt: boolean; einsetzen: (id: string) => void;
+}) {
+  const [sets, setSets] = useState<SetInfo[]>([]);
+  const [frage, setFrage] = useState("");
+  const [alleZeigen, setAlleZeigen] = useState(false);
+  const [limit, setLimit] = useState(60);
+  useEffect(() => { ladeJson<SetInfo[]>("sets.json").then(setSets, () => setSets([])); }, []);
+  const teile = useMemo(() => new Map(sets.flatMap(s => s.teile.map(t => [t, s] as const))), [sets]);
+  const treffer = useMemo(() => {
+    if (!alle) return [];
+    const eigen = (k: Karte) => hat(k.id);
+    if (frage.trim()) {
+      const liste = sucheKarten(alle, sets, frage, alleZeigen ? undefined : eigen).treffer;
+      return liste.sort((a, b) => Number(eigen(b)) - Number(eigen(a)));
+    }
+    const datum = (k: Karte) => teile.get(k.set)?.erschienen ?? "";
+    const eigene = alle.filter(eigen).sort((a, b) => datum(b).localeCompare(datum(a)) || (preis(b) ?? 0) - (preis(a) ?? 0));
+    return alleZeigen ? eigene.concat(alle.filter(k => !eigen(k))) : eigene;
+  }, [alle, sets, teile, frage, alleZeigen, hat]);
+
+  return <>
+    <div className="binder-aktionen">
+      <input type="search" aria-label="Karten suchen" placeholder="Name oder MEW 199" autoFocus autoComplete="off"
+             value={frage} onChange={e => { setFrage(e.target.value); setLimit(60); }} />
+      <button type="button" aria-pressed={alleZeigen} onClick={() => { setAlleZeigen(!alleZeigen); setLimit(60); }}>Alle Karten</button>
+    </div>
+    {ladeFehler && <p className="leise">Kartenliste konnte nicht geladen werden.</p>}
+    {!alle && !ladeFehler && <Skelett />}
+    {alle && !treffer.length && <p className="leise">{alleZeigen ? "Keine Treffer." : "Keine eigenen Karten gefunden."}</p>}
+    <ul className="binder-vorschau" aria-label="Treffer" key={frage + alleZeigen}>
+      {treffer.slice(0, limit).map(k => {
+        const bild = bildKlein(k);
+        const liegt = belegt.includes(k.id);
+        return <li key={k.id}>
+          <button type="button" disabled={liegt || schreibt} onClick={() => einsetzen(k.id)}>
+            {bild ? <img src={bild} alt="" loading="lazy" /> : <span className="binder-ohne-bild" />}
+            <span>{k.name} <small>{teile.get(k.set)?.kuerzel ?? k.set} {k.nr}</small></span>
+            {hat(k.id) && <span className="haken" aria-label="im Besitz">✓</span>}
+            {liegt && <small>liegt schon hier</small>}
+          </button>
+        </li>;
+      })}
+      {treffer.length > limit && <li><button type="button" onClick={() => setLimit(limit + 60)}>Mehr anzeigen</button></li>}
+    </ul>
+  </>;
 }

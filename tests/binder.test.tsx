@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -119,6 +119,45 @@ describe("Binder", () => {
     expect(schreiben).toHaveBeenLastCalledWith("max", ["listen", id], null);
   });
 
+  it("leeres Fach → eigene Karten → Einsetzen springt ins nächste Fach", async () => {
+    const sp = speicherImSpeicher();
+    await sp.speichereSeite("max", "a", { name: "Team", faecher: Array(9).fill(null) });
+    const karten = Array.from({ length: 9 }, (_, i) => ({ ...KARTEN[1], nr: String(i + 1), id: "base1-" + (i + 1), cent: i }));
+    for (const k of karten) await sp.setzeBesitz("max", k.id, true);
+    vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(url.endsWith("suche.json") ? [...karten, KARTEN[2]] : [])));
+    await starte(sp);
+    await userEvent.click(await screen.findByLabelText("Fach 9: leer"));
+    const blatt = within(screen.getByRole("dialog", { name: "Karte für Fach 9 wählen" }));
+    expect(blatt.getByRole("searchbox")).toHaveFocus();
+    expect(blatt.queryByText(/Bisasam/)).toBeNull();
+    const auswahl = within(blatt.getByRole("list"));
+    expect(auswahl.getAllByRole("button")[0]).toHaveTextContent("base1 9");
+    await userEvent.click(auswahl.getAllByRole("button")[0]);
+    expect(await screen.findByRole("dialog", { name: "Karte für Fach 1 wählen" })).toBeVisible();
+    expect(screen.getByLabelText("Fach 1: leer")).toHaveClass("binder-aktiv");
+    expect(auswahl.getByText("liegt schon hier").closest("button")).toBeDisabled();
+    for (const knopf of auswahl.getAllByRole("button").slice(1)) await userEvent.click(knopf);
+    expect(await screen.findByText("9/9 belegt · 9 eigene")).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("ersetzt per Set-Kürzel und Nummer und schließt mit Escape", async () => {
+    const sp = speicherImSpeicher();
+    await sp.speichereSeite("max", "a", { name: "Team", faecher: [KARTEN[1].id, ...Array(8).fill(null)] });
+    const sets = [{ id: "sv03.5", kuerzel: "MEW", teile: ["sv03.5"] }];
+    vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(url.endsWith("sets.json") ? sets : url.endsWith("suche.json") ? KARTEN : [])));
+    await starte(sp);
+    await userEvent.click(await screen.findByLabelText("Fach 1: Glurak"));
+    await userEvent.click(screen.getByText("Ersetzen"));
+    await userEvent.click(screen.getByText("Alle Karten"));
+    await userEvent.type(screen.getByRole("searchbox"), "MEW 6");
+    await userEvent.click(screen.getByText("MEW 006"));
+    expect(await screen.findByLabelText("Fach 1: Glurak-ex")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await screen.findByLabelText("Fach 2: leer");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("legt eine Karte ins Fach und speichert eine Seite mit genau 9 Fächern", async () => {
     const sp = speicherImSpeicher();
     const speichere = vi.spyOn(sp, "speichereSeite");
@@ -128,6 +167,7 @@ describe("Binder", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Fach 5: leer" }));
     const seiten = screen.getByRole("group", { name: "Binderseiten" });
     expect(within(seiten).getByRole("button", { pressed: true })).toHaveTextContent("Seite 1");
+    await userEvent.click(screen.getByText("Alle Karten"));
     await userEvent.type(screen.getByRole("searchbox"), "GLURAK");
     const liste = await screen.findByRole("list", { name: "Treffer" });
     await userEvent.click(within(liste).getByRole("button", { name: /^Glurak base1/ }));
@@ -151,6 +191,7 @@ describe("Binder", () => {
     expect(await screen.findByText("gibts-nicht")).toBeInTheDocument(); // unbekannte ID als Platzhalter
 
     await userEvent.click(screen.getByRole("button", { name: "Fach 4: leer" }));
+    await userEvent.click(screen.getByText("Alle Karten"));
     await userEvent.type(screen.getByRole("searchbox"), "glu");
     const treffer = within(await screen.findByRole("list", { name: "Treffer" })).getAllByRole("button");
     expect(treffer[0]).toHaveTextContent("Glurak base1");
@@ -162,6 +203,7 @@ describe("Binder", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Erste Seite anlegen" }));
     await userEvent.click(screen.getByRole("button", { name: "Anlegen" }));
     await userEvent.click(await screen.findByRole("button", { name: "Fach 1: leer" }));
+    await userEvent.click(screen.getByText("Alle Karten"));
     await userEvent.type(screen.getByRole("searchbox"), "g");
     await new Promise(r => setTimeout(r, 0));
     expect(within(screen.getByRole("list", { name: "Treffer" })).queryAllByRole("button")).toHaveLength(0);
@@ -170,13 +212,13 @@ describe("Binder", () => {
     expect(await screen.findByText(/Pokémon-Fänger/)).toBeInTheDocument();
   });
 
-  it("„Fach leeren“ setzt das Fach auf null", async () => {
+  it("„Leeren“ setzt das Fach auf null", async () => {
     const sp = speicherImSpeicher();
     await sp.speichereSeite("max", "a1", { name: "Feuer", faecher: ["base1-4", ...Array(8).fill(null)] });
     const speichere = vi.spyOn(sp, "speichereSeite");
     await starte(sp);
     await userEvent.click(await screen.findByRole("button", { name: "Fach 1: Glurak" }));
-    await userEvent.click(screen.getByRole("button", { name: "Fach leeren" }));
+    await userEvent.click(screen.getByRole("button", { name: "Leeren" }));
     const seite = speichere.mock.calls.at(-1)![2];
     expect(seite.faecher).toEqual(Array(9).fill(null));
     expect(await screen.findByText("0/9 belegt · 0 eigene")).toBeInTheDocument();

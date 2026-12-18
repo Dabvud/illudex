@@ -172,7 +172,7 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
             {sprung({ r: "katalog", m: "sets", set: set?.id ?? k.set, karte: k.id }, "Im Katalog")}
             {dexe.flatMap(d => [
               sprung({ r: "katalog", m: "pokedex", dex: String(d) }, "Pokédex: " + pokemon(d)),
-              sprung({ r: "katalog", m: "pokedex", dex: String(d), reihe: "1", vollbild: "1" }, `✦ Fullarts: ${pokemon(d)}-Reihe`),
+              sprung({ r: "katalog", m: "pokedex", dex: String(d), reihe: "1", vollbild: "1" }, `✦ Vollbilder: ${pokemon(d)}-Reihe`),
             ])}
           </div>
         </section>

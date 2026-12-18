@@ -179,6 +179,10 @@ await mkdir("public/daten/set", { recursive: true });
 for (const { info, karten } of kacheln) await speichern(`set/${info.id}`, karten);
 await speichern("sets", kacheln.map(s => s.info));
 await speichern("illudex", illudex);
+// Bulk-Felder vorberechnet (~90 KB statt der 3,5-MB-Suche): der Illudex-Start braucht sie sofort
+const mitVollbild = new Set(illudex.map(e => e.dex)), bulk = new Map<number, Karte[]>();
+for (const k of suche) for (const d of k.dex ?? []) if (!mitVollbild.has(d) && d <= namen.length) bulk.set(d, [...(bulk.get(d) ?? []), k]);
+await speichern("bulk", [...bulk].map(([dex, karten]) => ({ dex, karten })));
 await speichern("suche", suche);
 await speichern("themen", baueThemen(suche));
 await speichern("trainer", baueTrainer(suche));

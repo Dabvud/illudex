@@ -122,7 +122,7 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
               {{ preis: "Preis", nummer: "Nummer", datum: "Datum" }[art]}{pfeil(art)}</button>
           ))}
         </div>
-        <span className="leise">{kartenText(sichtbar.length)}</span>
+        <span className="leise" aria-live="polite">{kartenText(sichtbar.length)}</span>
       </div>
       <details className="raster-mehr" open={anfangsOffen}>
         <summary>Filter &amp; Aktionen{aktiv ? ` (${aktiv})` : ""}</summary>

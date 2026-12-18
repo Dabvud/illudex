@@ -15,7 +15,7 @@ const SCHRITT = 120;
 const ohneSprite = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
 
 /** Pokédex wie im Katalog von Bisasaldo: 1–1025 mit Kartenzahl, Klick zeigt alle Karten, Strg+Klick die ganze Reihe.
- *  Ort: m=pokedex, dex, gen, reihe=1, fehlend=1, vollbild=1 („✦ Fullarts der Reihe“). */
+ *  Ort: m=pokedex, dex, gen, reihe=1, fehlend=1, vollbild=1 („✦ Vollbilder der Reihe“). */
 export function Pokedex({ s, oeffnen }: AnsichtProps) {
   const [ort, setzeOrt] = useOrt();
   const [alle, setAlle] = useState<Karte[] | null>(null);

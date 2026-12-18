@@ -23,9 +23,15 @@ beforeEach(() => {
     abrufe.push(url);
     if (url.endsWith("illudex.json")) return new Response(JSON.stringify(ILLUDEX));
     if (url.endsWith("suche.json")) return new Response(JSON.stringify(ALLE));
+    if (url.endsWith("bulk.json")) return new Response(JSON.stringify(bulkAus(ALLE))); // wie scripts/daten.ts
     return new Response("[]");
   }));
 });
+const bulkAus = (alle: typeof ALLE) => {
+  const da = new Set(ILLUDEX.map(e => e.dex)), m = new Map<number, typeof ALLE>();
+  for (const k of alle) for (const d of (k as { dex?: number[] }).dex ?? []) if (!da.has(d)) m.set(d, [...(m.get(d) ?? []), k]);
+  return [...m].map(([dex, karten]) => ({ dex, karten }));
+};
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 
 test("grün nur bei Besitz, Stand mit Karten und Wert, keine Set-Datei beim Start", async () => {
@@ -151,6 +157,7 @@ test("Bulk: Pokémon ohne Vollbild bekommt ein Feld mit normaler Karte, Schalter
   render(<App speicherFabrik={async () => speicherImSpeicher()} />);
   const bisasam = await screen.findByRole("button", { name: "#1 Bisasam" });
   expect(within(bisasam).getByText("nur Bulk")).toBeInTheDocument();
+  expect(abrufe.some(u => u.endsWith("suche.json"))).toBe(false); // Start braucht die große Suche nicht
   await userEvent.click(bisasam);
   await userEvent.click(await screen.findByRole("button", { name: "Bisasam 44 zur Sammlung hinzufügen" }));
   await userEvent.click(screen.getByRole("button", { name: "← Zurück zum Illudex" }));

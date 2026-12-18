@@ -27,7 +27,7 @@ it("zeigt Set als Link mit Jahr, Seltenheit, Preis mit 30-Tage-Schnitt und Sprü
   expect(screen.getByText(/30-Tage-Schnitt ~10,00 €/)).toHaveTextContent("+2,34 €");
   expect(screen.getByRole("link", { name: "Auf Limitless ansehen" })).toHaveAttribute("href", "https://limitlesstcg.com/cards/SFA/1");
   expect(screen.getByRole("link", { name: "Pokédex: Glurak" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("link", { name: "✦ Fullarts: Glurak-Reihe" }));
+  fireEvent.click(screen.getByRole("link", { name: "✦ Vollbilder: Glurak-Reihe" }));
   expect(location.search).toBe("?r=katalog&m=pokedex&dex=6&reihe=1&vollbild=1");
 });
 
