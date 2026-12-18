@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Karte, SetInfo } from "../typen";
 import { bildKlein, ladeJson } from "../daten/laden";
 import { aktualisierePreise, euro, preis, usePreisStand } from "../daten/preise";
+import { kartenText } from "../daten/reihe";
 import "../stil/raster.css";
 import { KartenAktionen } from "./KartenAktionen";
 
@@ -107,7 +108,7 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
     setFortschritt(`0/${sichtbar.length}`);
     try {
       const n = await aktualisierePreise(sichtbar, (f, g) => setFortschritt(`${f}/${g}`));
-      setMeldung(n ? `${n} von ${sichtbar.length} Preisen aktualisiert`
+      setMeldung(n ? (sichtbar.length === 1 ? "1 Preis aktualisiert" : `${n} von ${sichtbar.length} Preisen aktualisiert`)
         : "Preise konnten nicht geladen werden – später erneut versuchen");
     } finally { setFortschritt(null); }
   };
@@ -121,7 +122,7 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
               {{ preis: "Preis", nummer: "Nummer", datum: "Datum" }[art]}{pfeil(art)}</button>
           ))}
         </div>
-        <span className="leise">{sichtbar.length} Karten</span>
+        <span className="leise">{kartenText(sichtbar.length)}</span>
       </div>
       <details className="raster-mehr" open={anfangsOffen}>
         <summary>Filter &amp; Aktionen{aktiv ? ` (${aktiv})` : ""}</summary>
@@ -151,7 +152,7 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
       {!sichtbar.length ? (aktiv || setFilterZurueck ? <>
         <p className="leise">Keine Karten für diese Filter.</p>
         <button type="button" onClick={zuruecksetzen}>Filter zurücksetzen</button>
-      </> : <p className="leise">Keine Karten.</p>) : (
+      </> : <p className="leise">Keine Karten in dieser Auswahl. Wähle eine andere Gruppe.</p>) : (
         <ul className="raster">
           {sichtbar.map(k => {
             const bild = bildKlein(k);

@@ -36,6 +36,13 @@ test("Kürzel + Nummer, auch für Galerie-Teile", () => {
   expect(ids("crz gg70")).toEqual(["swsh12.5gg-GG70"]);
 });
 
+test("Set vor Kartenname, auch mit Nenner, Setname oder ID", () => {
+  for (const q of ["MEW 199/165", "151 199", "sv03.5 199"])
+    expect(ids(q)).toEqual(["sv03.5-199"]);
+  const karten = [karte("sv03.5", "25", "Pikachu"), karte("swsh12.5", "025", "Mew")];
+  expect(sucheKarten(karten, sets, "MEW 025").treffer).toEqual([karten[0]]);
+});
+
 test("1 Zeichen findet nichts", () => {
   expect(sucheKarten(alle, sets, " g ")).toEqual({ treffer: [], mehr: false });
 });
@@ -82,10 +89,11 @@ test("Pokémon-Suche nutzt den Dex und stellt den Formfilter aus der Adresse wie
 test("Block: leeres Feld zeigt nur das Feld, Tippen zeigt Raster", async () => {
   render(<Huelle />);
   const feld = screen.getByRole("combobox", { name: "Karten suchen" });
-  expect(feld).toHaveAttribute("placeholder", "Pokémon, Trainer oder Karte suchen, z. B. N");
+  expect(feld).toHaveAttribute("placeholder", "Name oder Set + Nummer, z. B. MEW 199");
   expect(screen.queryByRole("list")).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.change(feld, { target: { value: "glurak 199" } });
   expect(await screen.findByRole("button", { name: "Glurak-ex 199" })).toBeInTheDocument();
+  expect(screen.getByText("1 Karte")).toBeVisible();
   expect(screen.queryByText(/Mehr als 200/)).toBeNull();
 });

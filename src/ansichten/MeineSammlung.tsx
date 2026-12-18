@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { kategorien } from "../daten/kategorien";
 import { ladeAlle, ladeJson } from "../daten/laden";
 import namen from "../daten/pokemon_namen.json";
-import { euro, preis, usePreisStand } from "../daten/preise";
+import { kartenText } from "../daten/reihe";
+import { setKarten, summe } from "./sammlung/summen";
+import { usePreisStand } from "../daten/preise";
 import { useOrt } from "../ort";
 import type { IlludexEintrag, Karte, SetInfo } from "../typen";
 import { KartenRaster } from "./KartenRaster";
@@ -23,10 +25,26 @@ export function MeineSammlung(props: AnsichtProps) {
       .then(setDaten, () => setFehler(true));
   }, [versuch]);
   if (fehler) return <p role="alert">Sammlung konnte nicht geladen werden. <button onClick={() => setVersuch(v => v + 1)}>Nochmal</button></p>;
-  return daten ? <Uebersicht key={props.name} {...props} daten={daten} /> : <Skelett />;
+  return <Uebersicht key={props.name} {...props} daten={daten} />;
 }
 
-function Uebersicht({ daten: [alle, sets, illudex], s, oeffnen, name }: AnsichtProps & { daten: Daten }) {
+function illudexStand(illudex: IlludexEintrag[], alle: Karte[], hat: (k: Karte) => boolean) {
+  const gesamt = new Set(illudex.map(e => e.dex));
+  const eigene = new Set(illudex.filter(e => e.karten.some(hat)).map(e => e.dex));
+  if (localStorage.getItem("illudex.basis") !== "0") {
+    for (const k of alle) for (const dex of k.dex ?? []) {
+      if (dex < 1 || dex > namen.length) continue;
+      gesamt.add(dex);
+      if (hat(k)) eigene.add(dex);
+    }
+  }
+  return eigene.size + "/" + gesamt.size;
+}
+
+const setsText = (n: number) => n + (n === 1 ? " Set" : " Sets");
+
+function Uebersicht({ daten, s, oeffnen, name }: AnsichtProps & { daten?: Daten }) {
+  const [alle, sets, illudex] = daten ?? [[], [], []];
   const [{ sa, kat }, gehe] = useOrt();
   usePreisStand();
   const key = "illudex.sammlung.pokemon." + name;
@@ -46,52 +64,42 @@ function Uebersicht({ daten: [alle, sets, illudex], s, oeffnen, name }: AnsichtP
     gehe({ sa: "pokemon", kat: String(dex) });
   }
 
-  const gruppen = useMemo(() => {
-    const teile = new Map<string, Karte[]>();
-    for (const k of alle) {
-      if (!teile.has(k.set)) teile.set(k.set, []);
-      teile.get(k.set)!.push(k);
-    }
-    return [
-      ...sets.map(set => ({ art: "sets", id: set.id, name: [set.name, set.kuerzel].filter(Boolean).join(" · "),
-        karten: set.teile.flatMap(t => teile.get(t) ?? []) })),
-      ...kategorien.map(k => ({ art: "kategorien", id: k.id, name: k.name, karten: alle.filter(k.passt) })),
-    ];
-  }, [alle, sets]);
+  const gruppen = useMemo(() => [
+    ...setKarten(alle, sets).map(({ set, karten }) => ({ art: "sets", id: set.id,
+      name: [set.name, set.kuerzel].filter(Boolean).join(" · "), karten })),
+    ...kategorien.map(k => ({ art: "kategorien", id: k.id, name: k.name, karten: alle.filter(k.passt) })),
+  ], [alle, sets]);
 
   const hat = (k: Karte) => s.hat(k.id);
-  const wert = (karten: Karte[]) => karten.reduce((n, k) => n + (preis(k) ?? 0) * s.anzahl(k.id), 0);
   function stand(g: typeof gruppen[number]) {
     const fehlen = g.karten.filter(k => !hat(k));
-    const ohne = fehlen.filter(k => preis(k) === undefined).length;
-    const rest = ohne === fehlen.length ? Infinity : fehlen.reduce((n, k) => n + (preis(k) ?? 0), 0);
-    return { ...g, fehlt: fehlen.length, ohne, rest, anzahl: g.karten.length - fehlen.length };
+    return { ...g, fehlen, rest: summe(fehlen), anzahl: g.karten.length - fehlen.length };
   }
   const eigene = alle.filter(hat);
-  const summe = wert(eigene);
+  const wert = summe(eigene, s.anzahl).text("~");
   const alleGruppen = gruppen.map(stand);
   const begonnen = alleGruppen.filter(g => g.anzahl);
   const master = begonnen.filter(g => g.art === "sets");
-  const fast = begonnen.filter(g => g.fehlt).sort((a, b) => a.fehlt - b.fehlt || a.rest - b.rest);
-  const komplett = begonnen.filter(g => !g.fehlt);
+  const fast = begonnen.filter(g => g.fehlen.length).sort((a, b) =>
+    a.fehlen.length - b.fehlen.length || a.rest.sortierung - b.rest.sortierung);
+  const komplett = begonnen.filter(g => !g.fehlen.length);
+  const offen = new Map<string, Karte>();
+  if (sa === "fast") for (const g of fast) for (const k of g.fehlen) offen.set(k.id, k);
   const listen = Object.keys(s.sammlung.listen).length;
-  const voll = illudex.filter(e => e.karten.some(hat)).length;
   const kacheln = [
     ["kategorien", "Kategorien", (begonnen.length - master.length) + " begonnen"],
-    ["sets", "Mastersets", master.length + (master.length === 1 ? " Set" : " Sets")],
-    ["illudex", "Illudex", voll + "/" + illudex.length],
+    ["sets", "Mastersets", setsText(master.length)],
+    ["illudex", "Illudex", illudexStand(illudex, alle, hat)],
     ["fast", "Fast komplett", fast.length + " offen"],
     ["listen", "Listen", listen + (listen === 1 ? " Liste" : " Listen")],
-    ["auswertung", "Auswertung", "~" + euro(summe)],
+    ["auswertung", "Auswertung", wert],
   ];
 
   function fortschritt(g: ReturnType<typeof stand>) {
     return <>
       <strong>{g.name}</strong>
       <progress aria-label={g.name} value={g.anzahl} max={g.karten.length || 1} />
-      <small>{g.anzahl}/{g.karten.length} {g.fehlt ? <>· noch {g.fehlt} {g.fehlt === 1 ? "Karte" : "Karten"}
-        {Number.isFinite(g.rest) ? " · fehlt noch ~" + euro(g.rest) : " · Preis unbekannt"}
-        {g.ohne > 0 && " (" + g.ohne + " ohne Preis)"}</> : g.anzahl > 0 && "· komplett ✓"}</small>
+      <small>{g.anzahl}/{g.karten.length} {g.fehlen.length ? <>· noch {kartenText(g.fehlen.length)} · {g.rest.text("fehlt noch ~", true)}</> : g.anzahl > 0 && "· komplett ✓"}</small>
     </>;
   }
   function zeilen(liste: ReturnType<typeof stand>[]) {
@@ -115,24 +123,23 @@ function Uebersicht({ daten: [alle, sets, illudex], s, oeffnen, name }: AnsichtP
     <h2>Meine Sammlung</h2>
     <div className="sa-felder">{kacheln.map(([id, titel, zahl]) =>
       <button key={id} aria-pressed={sa === id} onClick={() => kachel(id)}>
-        <strong>{titel}</strong><small>{zahl}</small>
+        <strong>{titel}</strong><small>{daten ? zahl : "…"}</small>
       </button>)}</div>
-    {detail ? <>
+    {!daten ? <Skelett /> : detail ? <>
       <button onClick={() => gehe({ kat: null })}>← Zurück zur {sa === "sets" ? "Set" : sa === "kategorien" ? "Kategorie" : "Pokémon"}-Auswahl</button>
       <h3>{fortschritt(detail)}</h3>
       <KartenRaster key={detail.art + detail.id} karten={detail.karten} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl}
         oeffnen={oeffnen} standard={sa === "sets" ? undefined : { art: "datum", auf: false }} />
-    </> : sa === "auswertung" ? <Auswertung s={s} eigene={eigene} wert={summe} oeffnen={oeffnen}
-      sets={master.map(g => ({ ...g, wert: wert(g.karten) }))} />
+    </> : sa === "auswertung" ? <Auswertung s={s} eigene={eigene} wert={wert} oeffnen={oeffnen}
+      sets={master.map(g => ({ ...g, wert: summe(g.karten.filter(hat), s.anzahl) }))} />
     : sa === "fast" ? <>
       <h3>Fast komplett</h3>
-      {!begonnen.length && <p>Noch kein Set oder keine Kategorie angefangen.</p>}
-      {fast.length > 0 && <p>{fast.length} fast komplett · {fast.some(g => Number.isFinite(g.rest))
-        ? "zusammen noch ~" + euro(fast.reduce((n, g) => n + (Number.isFinite(g.rest) ? g.rest : 0), 0)) : "Restkosten unbekannt"}</p>}
+      {!begonnen.length && <p>Noch keine Gruppe begonnen. Markiere eine Karte im Katalog als vorhanden.</p>}
+      {fast.length > 0 && <p>{fast.length} fast komplett · {summe([...offen.values()]).text("zusammen noch ~", true)}</p>}
       {zeilen(fast)}
       {komplett.length > 0 && <><h3>Komplett ✓</h3>{zeilen(komplett)}</>}
     </> : sa === "sets" ? <>
-      <h3>Meine Sets</h3>{master.length ? zeilen(master) : "Noch keine Sets in der Sammlung."}
+      <h3>Meine Sets</h3>{master.length ? zeilen(master) : "Noch keine Sets in der Sammlung. Markiere eine Karte im Katalog als vorhanden."}
     </> : sa === "kategorien" ? <>
       <h3>Meine Kategorien</h3>{zeilen(alleGruppen.filter(g => g.art === sa))}
     </> : <>
@@ -146,6 +153,6 @@ function Uebersicht({ daten: [alle, sets, illudex], s, oeffnen, name }: AnsichtP
         <button aria-label={namen[d - 1] + " entfernen"} onClick={() => merke(zuletzt.filter(id => id !== d))}>×</button>
       </div>)}
     </>}
-    {sa && !detail && <p><button onClick={() => gehe({ sa: null, kat: null })}>← Meine Sammlung</button></p>}
+    {daten && sa && !detail && <p><button onClick={() => gehe({ sa: null, kat: null })}>← Meine Sammlung</button></p>}
   </section>;
 }

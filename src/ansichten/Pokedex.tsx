@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { Karte } from "../typen";
 import { ladeAlle } from "../daten/laden";
 import namen from "../daten/pokemon_namen.json";
-import { GENERATIONEN, dexRang, dexText, inGen, ladeReihe, sprite, suchtext } from "../daten/reihe";
+import { GENERATIONEN, dexRang, dexText, inGen, kartenText, ladeReihe, sprite, suchtext } from "../daten/reihe";
 import { tiefe, useOrt } from "../ort";
 import { KartenRaster } from "./KartenRaster";
 import type { AnsichtProps } from "./props";
@@ -136,7 +136,7 @@ export function Pokedex({ s, oeffnen }: AnsichtProps) {
                   title="Strg+Klick: ganze Entwicklungsreihe" onClick={e => klick(e, p.dex)}>
             <img className="pokedex-sprite" src={sprite(p.dex)} width={48} height={48} loading="lazy" alt="" onError={ohneSprite} />
             <strong>{dexText(p.dex)} {p.name}</strong>
-            <span className="leise">{p.anzahl} Karten{p.besitz > 0 ? ` · ${p.besitz} ✓` : ""}</span>
+            <span className="leise">{kartenText(p.anzahl)}{p.besitz > 0 ? ` · ${p.besitz} ✓` : ""}</span>
           </button>
         ))}
       </div>

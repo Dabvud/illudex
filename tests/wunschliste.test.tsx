@@ -22,7 +22,24 @@ afterEach(() => vi.unstubAllGlobals());
 
 test("leer: Hinweis", async () => {
   render(<Mit sp={speicherImSpeicher()} />);
-  expect(await screen.findByText(/Noch keine Wünsche/)).toBeInTheDocument();
+  expect(await screen.findByText("Noch keine Wünsche – tippe ♡ unter einer Karte.")).toBeVisible();
+  const ort = vi.fn();
+  addEventListener("illudex-ort", ort, { once: true });
+  await userEvent.click(screen.getByText("Zum Illudex"));
+  expect(location.search).toBe("?r=illudex");
+  expect(history.state.tiefe).toBe(1);
+  expect(ort).toHaveBeenCalledOnce();
+});
+
+test("fehlende Preise bleiben nach Entfernen des letzten bekannten Preises sichtbar", async () => {
+  vi.stubGlobal("fetch", async () => Response.json([ALLE[0], { ...ALLE[1], cent: undefined }]));
+  const sp = speicherImSpeicher();
+  await sp.setze("max", ["wunsch", "sv06,5-090"], true);
+  await sp.setze("max", ["wunsch", "sv08-238"], true);
+  render(<Mit sp={sp} />);
+  expect(await screen.findByText(/~12,00 € · 1 ohne Preis/)).toBeVisible();
+  await userEvent.click(screen.getByLabelText("Glurak 090 von der Wunschliste nehmen"));
+  expect(await screen.findByText("1 Karte · Restkosten unbekannt")).toBeVisible();
 });
 
 test("gewünschte Karten, Summe der fehlenden, Besitz markiert, ♥ entfernt", async () => {

@@ -1,5 +1,5 @@
 :root { color-scheme: dark; --rot: #b3202a; --gruen: #3fb950; --grund: #14161c; --flaeche: #1f232c; --linie: #2e3440;
-  --text: #e9ecf2; --leise: #98a1b3; --auswahl: #343c4b; --auswahl-rand: #7a8699; font-family: system-ui, "Segoe UI", sans-serif; background: var(--grund); color: var(--text); }
+  --text: #e9ecf2; --leise: #98a1b3; --wunsch: #ff6b7d; --auswahl: #343c4b; --auswahl-rand: #7a8699; font-family: system-ui, "Segoe UI", sans-serif; background: var(--grund); color: var(--text); }
 * { box-sizing: border-box; }
 body { margin: 0; }
 button { font: inherit; color: inherit; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: .45em .8em; cursor: pointer; }
@@ -106,7 +106,7 @@ button[aria-pressed="true"] { background: var(--auswahl); border-color: var(--au
 /* Bild und Ersatz gleich groß und vorab reserviert: nichts springt beim Laden */
 .dialog-inhalt img, .dialog-ohne-bild { width: min(100%, 46dvh); height: auto; aspect-ratio: 63 / 88; object-fit: contain; border-radius: 10px; background: var(--grund); }
 .dialog-inhalt h2, .dialog-inhalt p { margin: 0; }
-.dialog-schliessen { background: var(--rot); }
+.dialog-schliessen { min-width: 9em; }
 .dialog-ohne-bild { display: grid; place-items: center; color: var(--leise); }
 .dialog-blaettern { display: flex; align-items: center; gap: .8em; }
 .dialog-blaettern button { font-size: 1.3em; line-height: 1; padding: .2em .7em; }
@@ -159,3 +159,9 @@ input, select { border-color: var(--auswahl-rand); }
 .hinweis button { flex-shrink: 0; font-weight: 700; color: #a8c7ff; background: transparent; border-color: transparent; }
 @keyframes hinweis-rein { from { transform: translateY(8px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hinweis { animation: none; } }
+
+/* Hauptaktion (z. B. Anmelden) in Markenrot; Schließen/Abbrechen bleiben neutral, Löschen rot umrandet */
+.primaer { background: var(--rot); border-color: var(--rot); font-weight: 700; }
+/* Schließen-Kreuz bleibt beim Scrollen im Fenster oben rechts */
+.dialog-x { position: sticky; top: .4rem; float: right; z-index: 2; margin: .4rem .4rem -2.8rem 0; width: 40px; height: 40px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; background: rgb(20 22 28 / 85%); border-color: var(--auswahl-rand); }

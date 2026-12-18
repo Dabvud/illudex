@@ -28,11 +28,11 @@
 .illu-feld.normal img { filter: none; opacity: .85; }
 .normale-karte { color: var(--gruen); }
 .illu-herz { position: absolute; top: 4px; right: 4px; padding: .05em .35em; line-height: 1.2; }
-.illu-gross { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-.herz { padding: .1em .3em; border: none; background: none; color: #e0465a; }
+.raster.illu-gross { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.herz { padding: .1em .3em; border: none; background: none; color: var(--wunsch); }
 .karte-preis { display: block; font-size: .75em; }
 @media (max-width: 420px) {
-  .illu-gross { grid-template-columns: repeat(2, 1fr); }
+  .raster.illu-gross { grid-template-columns: repeat(2, 1fr); }
   .pokedex-liste { grid-template-columns: 1fr 1fr; }
 }
 
@@ -40,14 +40,14 @@
 .kachel-aktionen { display: flex; gap: .4em; margin-top: .3em; }
 .kachel-aktionen button { flex: 1; padding: .35em 0; font-size: 1.15em; line-height: 1; background: var(--flaeche); border: 1px solid var(--linie); }
 .kachel-aktionen .kachel-plus.an { background: var(--gruen); border-color: var(--gruen); color: #04230b; font-weight: 700; }
-.kachel-aktionen .herz { color: #e0465a; }
-.kachel-aktionen .herz.an { border-color: #e0465a; }
+.kachel-aktionen .herz { color: var(--wunsch); }
+.kachel-aktionen .herz.an { border-color: var(--wunsch); }
 .kachel-aktionen .kachel-plus { display: grid; place-items: center; color: var(--text, #e8e8ea); }
 .kachel-aktionen .kachel-plus.an { color: var(--gruen); background: var(--flaeche); border-color: var(--gruen); }
 
 /* Herz unter der Kachel statt über der Karte */
 .illu-feld .illu-herz { position: static; margin-top: .3em; padding: .3em 0; border: 1px solid var(--linie); border-radius: 8px;
-  background: var(--flaeche); color: #e0465a; font-size: 1.1em; line-height: 1; }
+  background: var(--flaeche); color: var(--wunsch); font-size: 1.1em; line-height: 1; }
 
 /* Gleich hohe Felder in einer Zeile: Herz immer unten bündig */
 .illu-feld { display: flex; flex-direction: column; }
@@ -58,4 +58,4 @@
 @keyframes puls { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .illu-feld.skelett { animation: none; } }
 .illu-budget-liste label { min-height: 44px; align-items: center; }
-.herz, .illu-herz, .kachel-aktionen .herz { color: #ff6b7d; }
+.herz, .illu-herz, .kachel-aktionen .herz { color: var(--wunsch); }

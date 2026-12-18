@@ -115,7 +115,7 @@ test("Entwicklungsreihe per Knopf und per Strg+Klick, Chips mit Mini-Sprites", a
   expect(within(chips).getByRole("button", { name: "Alle (4)" })).toBeInTheDocument();
   expect(chips.querySelectorAll("img")).toHaveLength(3);
   await userEvent.click(within(chips).getByRole("button", { name: "Bisaflor (1)" }));
-  expect(screen.getByText("1 Karten")).toBeInTheDocument();
+  expect(screen.getByText("1 Karte")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Nur Bisaknosp" }));
   await userEvent.click(screen.getByRole("button", { name: "← Zurück zum Pokédex" }));
   await liste();

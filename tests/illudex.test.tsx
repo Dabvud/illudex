@@ -191,3 +191,32 @@ test("＋ zeigt Rückmeldung mit Rückgängig, das den alten Stand wiederherstel
   let stand: unknown; sp.beobachte("max", s => { stand = s.besitz["sv01-200"]; }, () => {});
   await waitFor(() => expect(stand).toBe(3));
 });
+
+test("Pokémon-Detail: Nur fehlende; gewünschte Karte mit ＋ gilt als gekauft", async () => {
+  const sp = speicherImSpeicher();
+  await sp.setzeBesitz("max", "sv01-200", true);
+  await sp.setze("max", ["wunsch", "sv03-223"], true);
+  render(<App speicherFabrik={async () => sp} />);
+  await userEvent.click(await screen.findByRole("button", { name: "#6 Glurak, im Besitz" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^Nur fehlende/ }));
+  expect(screen.queryByRole("button", { name: "Glurak 200, im Besitz ansehen" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Glurak-ex 223 zur Sammlung hinzufügen" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("Glurak-ex gekauft – von der Wunschliste genommen");
+  let wunsch: unknown = true; sp.beobachte("max", s => { wunsch = s.wunsch["sv03-223"]; }, () => {});
+  await waitFor(() => expect(wunsch).toBeUndefined());
+});
+
+test("Sammlung lädt nicht: klare Meldung statt leerer Sammlung, Erneut versuchen", async () => {
+  const echt = speicherImSpeicher();
+  let scheitern = true;
+  const sp = { ...echt, beobachte: (n: string, ok: Parameters<typeof echt.beobachte>[1], fehler: Parameters<typeof echt.beobachte>[2]) => {
+    if (scheitern) { fehler(new Error("weg")); return () => {}; }
+    return echt.beobachte(n, ok, fehler);
+  } };
+  render(<App speicherFabrik={async () => sp} />);
+  expect(await screen.findByText(/Sammlung konnte nicht geladen werden/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "#6 Glurak" })).toBeNull();
+  scheitern = false;
+  await userEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+  expect(await screen.findByRole("button", { name: "#6 Glurak" })).toBeInTheDocument();
+});

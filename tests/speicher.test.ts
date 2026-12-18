@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { speicherImSpeicher, type Speicher } from "../src/sammlung/speicher";
-import { FEHLER_SPEICHERN, useSammlung } from "../src/sammlung/useSammlung";
+import { useSammlung } from "../src/sammlung/useSammlung";
 
 test("umschalten setzt und entfernt Besitz, auch bei IDs mit Punkt", async () => {
   const sp = speicherImSpeicher(); // stabil halten, sonst beobachtet der Hook bei jedem Rendern neu
@@ -14,7 +14,7 @@ test("umschalten setzt und entfernt Besitz, auch bei IDs mit Punkt", async () =>
 test("Fehler beim Beobachten zeigt Meldung statt Absturz", async () => {
   const kaputt: Speicher = { ...speicherImSpeicher(), beobachte: (_n, _cb, fehler) => { fehler(new Error("permission_denied")); return () => {}; } };
   const { result } = renderHook(() => useSammlung(kaputt, "max"));
-  await waitFor(() => expect(result.current.fehler).toBe(FEHLER_SPEICHERN));
+  await waitFor(() => expect(result.current.ladeFehler).toBe(true)); // erster Abruf gescheitert ≠ Schreibfehler
   expect(result.current.sammlung.besitz).toEqual({});
 });
 

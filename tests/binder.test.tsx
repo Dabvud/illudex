@@ -107,6 +107,7 @@ describe("Binder", () => {
     await userEvent.type(await screen.findByLabelText("Karte hinzufügen"), "glur");
     await userEvent.click(within(screen.getByRole("list", { name: "Treffer" })).getByText(/sv03.5/));
     expect(schreiben).toHaveBeenLastCalledWith("max", ["listen", id, "karten", "sv03,5-006"], true);
+    expect(await screen.findByText(/Restkosten unbekannt/)).toBeVisible();
     await userEvent.click(screen.getByText("Entfernen"));
     expect(schreiben).toHaveBeenLastCalledWith("max", ["listen", id, "karten", "sv03,5-006"], null);
     await userEvent.click(screen.getByText("Umbenennen"));

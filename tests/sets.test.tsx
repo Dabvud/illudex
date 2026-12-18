@@ -24,17 +24,19 @@ beforeEach(() => {
 });
 
 const dialog = vi.fn();
-test("Fehlender Wert zählt Jagdkarten und bei Sets ohne Hits alle Karten", async () => {
+test("Fehlender Wert zählt alle Karten inklusive Galerie", async () => {
+  dateien["sets.json"] = [sets[0], { ...sets[1], teile: ["sv06", "galerie"] }];
   dateien["suche.json"] = [
+    { ...karte("galerie", "GG01", "Mew"), cent: 50 },
     { ...sv06[0], cent: 600 }, { ...sv06[1], vollbild: true, cent: 200 },
     { ...karte("sv06.5", "001", "Mew"), cent: 300 },
   ];
   await mitBesitz();
   fireEvent.change(await screen.findByLabelText("Sets sortieren"), { target: { value: "wert" } });
   const liste = await screen.findAllByRole("listitem");
-  expect(liste[0]).toHaveTextContent("Maskerade");
-  expect(liste[0]).toHaveTextContent("Fehlender Wert 2,00 €");
-  expect(liste[1]).toHaveTextContent("Fehlender Wert 3,00 €");
+  expect(liste[1]).toHaveTextContent("Maskerade");
+  expect(liste[1]).toHaveTextContent("Fehlender Wert 8,50 €");
+  expect(liste[0]).toHaveTextContent("Fehlender Wert 3,00 €");
 });
 function Huelle({ sp }: { sp: Speicher }) {
   const s = useSammlung(sp, "max");
@@ -62,7 +64,8 @@ test("Suche filtert Sets nach Name", async () => {
   expect(screen.getByRole("button", { name: /Nebel der Sagen/ })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Maskerade/ })).toBeNull();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "xyz" } });
-  fireEvent.click(screen.getByText("Filter zurücksetzen"));
+  expect(screen.getByText("Kein passendes Set")).toBeVisible();
+  fireEvent.click(screen.getByText("Suche löschen"));
   expect(screen.getByRole("searchbox")).toHaveValue("");
   expect(screen.getByText("Maskerade im Zwielicht")).toBeVisible();
 });
@@ -117,13 +120,13 @@ test("Galerie zählt beim Hauptset (wie Bisasaldo)", () => {
   expect(zahl.get("swsh12")).toBe(2);
 });
 
-test("Direktlink öffnet das Set und den Dialog, Wert zählt Secrets und teure Grundkarten", async () => {
+test("Direktlink öffnet das Set und den Dialog, Wert zählt auch günstige Grundkarten", async () => {
   history.replaceState(null, "", "/?r=katalog&karte=sv06-003");
   dateien["sets.json"] = [{ ...sets[1], offiziell: 2 }];
   const karten = sv06.map((k,i) => ({ ...k, cent: [500, 499, 100][i] }));
   dateien["suche.json"] = dateien["set/sv06.json"] = karten;
   await mitBesitz("sv06-001");
-  expect(await screen.findByText(/Set-Wert ~6 € · dir fehlt 1 Karte für ~1 €/)).toBeVisible();
+  expect(await screen.findByText(/Set-Wert ~10,99 € · noch 2 Karten · Restkosten ~5,99 €/)).toBeVisible();
   expect(dialog).toHaveBeenCalledWith(karten[2], karten);
   expect(location.search).toContain("set=sv06");
 });

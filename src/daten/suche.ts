@@ -26,9 +26,15 @@ export function sucheKarten(alle: Karte[], sets: SetInfo[], frage: string, passt
   const set = jeTeil(sets);
   const kuerzel = new Map([...set].map(([t, s]) => [t, suchtext(s.kuerzel ?? "")]));
   const nummern = woerter.map(nummer);
+  const ziel = woerter.length >= 2 && /^[a-z]*\d+[a-z]*$/.test(nummern[1])
+    ? sets.find(s => [s.kuerzel, s.id, s.name].some(t => t && suchtext(t) === woerter[0]))
+    : undefined;
   const n = index(alle);
-  const treffer = alle.filter((k, i) => woerter.every((w, j) =>
-    n[i].name.includes(w) || kuerzel.get(k.set) === w || n[i].nr === nummern[j]) && (!passt || passt(k)));
+  const treffer = alle.filter((k, i) => {
+    if (ziel && (set.get(k.set) !== ziel || n[i].nr !== nummern[1])) return false;
+    return woerter.every((w, j) => (ziel && j < 2) ||
+      n[i].name.includes(w) || kuerzel.get(k.set) === w || n[i].nr === nummern[j]) && (!passt || passt(k));
+  });
   const datum = (k: Karte) => set.get(k.set)?.erschienen ?? "";
   treffer.sort((a, b) => datum(b).localeCompare(datum(a)) || a.set.localeCompare(b.set)
     || a.nr.localeCompare(b.nr, "de", { numeric: true }));

@@ -70,6 +70,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   const [panel, setPanel] = useState<"alle" | "budget" | null>(null);
   const [budgetText, setBudgetText] = useState(() => localStorage.getItem(BUDGET_KEY) ?? "");
   const [abgewaehlt, setAbgewaehlt] = useState(new Set<number>());
+  const [nurFehlendeDetail, setNurFehlendeDetail] = useState(false);
   const generation = Number(ort.gen) || 0;
   const dex = Number(ort.dex) || null;
 
@@ -144,10 +145,13 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
         </div>
         <p className="leise">Wert ~{euro(summe(karten.filter(k => s.hat(k.id))))}
           {fehlt.some(k => preis(k) !== undefined) && ` · fehlt noch ~${euro(fehlt.reduce((x, k) => x + (preis(k) ?? 0), 0))}`}</p>
-        <h3>{gewaehlt.bulk ? "Keine Vollbild-Karte – normale Karten" : "Vollbilder"} ({karten.length})</h3>
-        <Kacheln karten={karten} s={s} oeffnen={oeffnen} gross herz={k => !s.hat(k.id)} />
+        {/* Sammelaufgabe: nur zeigen, was noch fehlt */}
+        <button type="button" aria-pressed={nurFehlendeDetail} onClick={() => setNurFehlendeDetail(v => !v)}>
+          Nur fehlende ({fehlt.length + weitere.filter(k => !s.hat(k.id)).length})</button>
+        <h3>{gewaehlt.bulk ? "Keine Vollbild-Karte – normale Karten" : "Vollbilder"} ({nurFehlendeDetail ? `${fehlt.length} fehlen` : karten.length})</h3>
+        <Kacheln karten={nurFehlendeDetail ? fehlt : karten} s={s} oeffnen={oeffnen} gross herz={k => !s.hat(k.id)} />
         {!gewaehlt.bulk && <><h3>Weitere Karten {alle ? `(${weitere.filter(k => s.hat(k.id)).length}/${weitere.length})` : ""}</h3>
-        {alle ? <Kacheln karten={weitere} s={s} oeffnen={oeffnen} herz={k => !s.hat(k.id)} /> : <p className="leise">Karten laden …</p>}</>}
+        {alle ? <Kacheln karten={nurFehlendeDetail ? weitere.filter(k => !s.hat(k.id)) : weitere} s={s} oeffnen={oeffnen} herz={k => !s.hat(k.id)} /> : <p className="leise">Karten laden …</p>}</>}
       </section>
     );
   }
@@ -158,9 +162,11 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
     (!q || suchtext(e.name).includes(q) || String(e.dex) === q.replace(/^#0*/, ""))
     && (filter === "Alle" || (filter === "Eigene") === eigene.length > 0));
   const besitz = inGeneration.filter(z => z.eigene.length);
+  // Zählung „x/y Pokémon“ wie die Sammlung-Kachel: mit Bulk zählt auch eine eigene normale Karte
+  const hatEine = (z: (typeof zeilen)[number]) => z.eigene.length > 0 || (basis && (normale.get(z.e.dex)?.length ?? 0) > 0);
   const eigeneKarten = new Map(besitz.flatMap(z => z.eigene).map(k => [k.id, k]));
   const wert = [...eigeneKarten.values()].reduce((x, k) => x + (preis(k) ?? 0) * Math.max(1, s.anzahl(k.id)), 0);
-  const fehlend = inGeneration.filter(z => !z.eigene.length);
+  const fehlend = inGeneration.filter(z => !hatEine(z)); // gleiche Regel wie die Zählung oben
   const mitPreis = fehlend.filter(z => z.ab);
   const wunschIds = [...new Set(mitPreis.map(z => z.ab!.id))];
   const kandidaten = [...mitPreis].sort((a, b) => preis(a.ab!)! - preis(b.ab!)! || a.e.dex - b.e.dex);
@@ -180,7 +186,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
   const wuenschen = (ids: string[]) => { for (const id of ids) if (!s.wunsch(id)) s.setze(["wunsch", kartenSchluessel(id)], true); setPanel(null); };
   const genText = (i: number) => {
     const g = zeilen.filter(z => inGen(z.e.dex, i));
-    return ` · ${g.filter(z => z.eigene.length).length}/${g.length}`;
+    return ` · ${g.filter(hatEine).length}/${g.length}`;
   };
 
   return (
@@ -197,7 +203,7 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
         <label><input type="checkbox" checked={basis}
           onChange={e => { setBasis(e.target.checked); localStorage.setItem(BASIS_KEY, e.target.checked ? "1" : "0"); }} /> Bulk zeigen (Pokémon ohne Vollbild mit normaler Karte)</label>
       </div>
-      <p className="illu-werte">{besitz.length}/{inGeneration.length} Pokémon · {kartenText(eigeneKarten.size)} · Wert ~{euro(wert)}</p>
+      <p className="illu-werte">{inGeneration.filter(hatEine).length}/{inGeneration.length} Pokémon · {kartenText(eigeneKarten.size)} · Wert ~{euro(wert)}</p>
       <div className="illu-aktionen">
         <span className="leise">Fehlen {fehlend.length} · günstigst zusammen ~{euro([...new Map(mitPreis.map(z => [z.ab!.id, preis(z.ab!)!])).values()].reduce((x, p) => x + p, 0))}
           {fehlend.length > mitPreis.length && ` · ${fehlend.length - mitPreis.length} ohne Preis`}</span>
@@ -242,10 +248,10 @@ export function Illudex({ s, oeffnen }: AnsichtProps) {
       <ul className="illu-raster">
         {sichtbar.map(({ e, eigene, ab, titel }) => {
           const bulk = "bulk" in e;
-          const normal = eigene.length ? undefined : normale.get(e.dex)?.[0];
+          const normal = eigene.length || bulk ? undefined : normale.get(e.dex)?.[0];
           const bildKarte = titel ?? normal ?? e.karten[0];
           const bild = bildKarte && bildKlein(bildKarte);
-          const zusatz = normale.get(e.dex)?.length ?? 0;
+          const zusatz = bulk ? 0 : normale.get(e.dex)?.length ?? 0; // Bulk-Felder zählen ihre normalen Karten schon in eigene
           const preisZeile = eigene.length ? "" : ab ? (normal ? "Vollbild ab ~" : "fehlt · ab ~") + euro(preis(ab)) : normal ? "" : "fehlt";
           const bulkText = bulk ? "nur Bulk" : "";
           return (

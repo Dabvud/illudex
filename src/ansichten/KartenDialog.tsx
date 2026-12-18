@@ -7,6 +7,7 @@ import type { Speicher } from "../sammlung/speicher";
 import type { useSammlung } from "../sammlung/useSammlung";
 import type { Karte, SetInfo } from "../typen";
 import "../stil/dialog.css";
+import { melde } from "../hinweis";
 
 // Wie cardmarketLink in Bisasaldo: Name, Set-Kürzel und Nummer („Lavados (30C 130)“);
 // Promos mit eigenem Präfix findet Cardmarket nur über Name und Nummer („Gengar (052)“).
@@ -124,6 +125,8 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
   return (
     <dialog ref={dialog} className="dialog-karte" aria-label={k.name} onCancel={schliessen}
             onClick={e => { if (e.target === e.currentTarget) schliessen(); }}>
+      <button type="button" className="dialog-x" aria-label="Fenster schließen" onClick={schliessen}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
       <div className="dialog-inhalt">
         {s?.fehler && <p className="fehler" role="alert">{s.fehler}</p>}
         {bild && kaputt !== bild ? <img src={bild} alt={k.name} onError={() => setKaputt(bild)} />
@@ -186,7 +189,11 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
               <button type="button" className="dialog-entfernen"
                       onClick={() => { if (entfernenFrage) { s.setzeAnzahl(k.id, 0); setEntfernenFrage(false); } else setEntfernenFrage(true); }}>
                 {entfernenFrage ? "Wirklich aus der Sammlung entfernen?" : "🗑 Aus Sammlung entfernen"}</button>
-            </> : <button type="button" onClick={() => s.setzeAnzahl(k.id, 1)}>+ Habe ich – zur Sammlung</button>}
+            </> : <button type="button" className="primaer" onClick={() => {
+              melde({ id: k.id, name: k.name, art: s.wunsch(k.id) ? "kauf" : "besitz" });
+              if (s.wunsch(k.id)) s.umschaltenWunsch(k.id); // gekauft: Wunsch erledigt
+              s.setzeAnzahl(k.id, 1);
+            }}>+ Habe ich – zur Sammlung</button>}
             {speicher && name && seiten.length > 0 && (
               <div className="dialog-seite">
                 <select aria-label="Binderseite" value={seite?.[0]} onChange={e => setSeiteId(e.target.value)}>

@@ -1,6 +1,8 @@
 import { Skelett } from "./Skelett";
 import { tiefe, useOrt } from "../ort";
-import { euro, preis, usePreisStand } from "../daten/preise";
+import { kartenText } from "../daten/reihe";
+import { setKarten, summe } from "./sammlung/summen";
+import { preis, usePreisStand } from "../daten/preise";
 import { useEffect, useMemo, useState, useRef } from "react";
 import type { Karte, SetInfo } from "../typen";
 import { ladeAlle, ladeJson, ladeSet } from "../daten/laden";
@@ -30,30 +32,20 @@ function gruppe(k: Karte, set: SetInfo) {
   if ((preis(k) ?? 0) >= 500) return (k.set === set.id ? "innerhalb" : k.set) + " ab 5 €";
 }
 
-const rund = (cent: number) => "~" + euro(Math.round(cent / 100) * 100).replace(",00", "");
-
 function SetWert({ karten, set, hat }: { karten: Karte[]; set: SetInfo; hat: AnsichtProps["s"]["hat"] }) {
-  const gruppen = new Map<string, { n: number; wert: number }>();
-  let wert = 0, fehlt = 0, anzahl = 0, ohne = 0;
+  const fehlt = karten.filter(k => !hat(k.id));
+  const gruppen = new Map<string, Karte[]>();
   for (const k of karten) {
-    const cent = preis(k);
-    if (cent == null) ohne++;
     const name = gruppe(k, set);
     if (!name) continue;
-    const g = gruppen.get(name) ?? { n: 0, wert: 0 };
-    g.n++;
-    g.wert += cent ?? 0;
-    gruppen.set(name, g);
-    wert += cent ?? 0;
-    if (!hat(k.id)) { fehlt += cent ?? 0; anzahl++; }
+    if (!gruppen.has(name)) gruppen.set(name, []);
+    gruppen.get(name)!.push(k);
   }
-  if (!gruppen.size) return null;
-  return <p>Set-Wert {rund(wert)} · dir {anzahl === 1 ? "fehlt 1 Karte" : "fehlen " + anzahl + " Karten"} für {rund(fehlt)}
-    <br /><small className="leise">{[...gruppen].map(([name, g]) =>
-      name + ": " + g.n + (g.n === 1 ? " Karte, " : " Karten, ") + rund(g.wert)
-    ).join(" · ")}{ohne > 0 && " · " + ohne + " ohne Preis"}</small></p>;
+  return <p>{summe(karten).text("Set-Wert ~")} · noch {kartenText(fehlt.length)} · {summe(fehlt).text("Restkosten ~", true)}
+    {gruppen.size > 0 && <><br /><small className="leise">{[...gruppen].map(([name, g]) =>
+      name + ": " + kartenText(g.length) + ", " + summe(g).text("~")
+    ).join(" · ")}</small></>}</p>;
 }
-
 
 /** Eigene Karten je Set aus den Besitz-Schlüsseln, ohne Set-Dateien zu laden. */
 export function zaehleJeSet(sets: SetInfo[], besitz: Record<string, unknown>): Map<string, number> {
@@ -104,25 +96,17 @@ export function Sets(props: AnsichtProps) {
   if (!sets || (braucht && !alle)) return <Skelett />;
 
   const q = suche.trim().toLowerCase();
-  const werte = new Map<string, number>();
+  const werte = new Map<string, ReturnType<typeof summe>>();
   if (ort.sort === "wert" && alle) {
-    const teile = new Map(sets.flatMap(s => s.teile.map(id => [id, s] as const)));
-    // Meine Sets bewertet nur Jagdkarten, bei Teilen ohne Hits alle Karten.
-    const jagd = (k: Karte) => k.vollbild || ueber(k, teile.get(k.set)!);
-    const mitHits = new Set(alle.filter(k => teile.has(k.set) && jagd(k)).map(k => k.set));
-    for (const k of alle) {
-      const set = teile.get(k.set);
-      const cent = preis(k);
-      if (set && cent != null && (!mitHits.has(k.set) || jagd(k)))
-        werte.set(set.id, (werte.get(set.id) ?? 0) + (props.s.hat(k.id) ? 0 : cent));
-    }
+    for (const { set, karten } of setKarten(alle, sets))
+      werte.set(set.id, summe(karten.filter(k => !props.s.hat(k.id))));
   }
   const fortschritt = (s: SetInfo) => (zahl.get(s.id) ?? 0) / (s.anzahl || 1);
   const liste = sets.filter(s => (!ort.meine || zahl.has(s.id)) && (!q || s.name.toLowerCase().includes(q) || (s.kuerzel ?? "").toLowerCase().startsWith(q)))
     .sort((a,b) => {
       const name = a.name.localeCompare(b.name, "de");
       if (ort.sort === "name") return name;
-      if (ort.sort === "wert") return (werte.get(a.id) ?? Infinity) - (werte.get(b.id) ?? Infinity) || name;
+      if (ort.sort === "wert") return (werte.get(a.id)?.sortierung ?? Infinity) - (werte.get(b.id)?.sortierung ?? Infinity) || name;
       if (ort.sort === "fortschritt") return fortschritt(b) - fortschritt(a) || name;
       return b.erschienen.localeCompare(a.erschienen) || name;
     });
@@ -132,7 +116,7 @@ export function Sets(props: AnsichtProps) {
       <input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           className="sets-suche" placeholder="Set oder Kürzel suchen …" aria-label="Set suchen"
              value={suche} onChange={e => gehe({ setsuche: e.target.value || null }, !!suche)} />
-      {ort.karte && !ziel && <p role="alert">Karte nicht gefunden.</p>}
+      {ort.karte && !ziel && <p role="alert">Karte nicht gefunden. <button onClick={() => gehe({ karte: null }, true)}>Alle Sets</button></p>}
       <div className="katalog-filter">
         <select aria-label="Sets sortieren" value={ort.sort ?? "datum"} onChange={e => gehe({ sort: e.target.value })}>
           <option value="datum">Datum</option><option value="wert">Fehlender Wert</option>
@@ -140,10 +124,10 @@ export function Sets(props: AnsichtProps) {
         </select>
         <label><input type="checkbox" checked={!!ort.meine} onChange={e => gehe({ meine: e.target.checked ? "1" : null })} /> Nur meine Sets</label>
       </div>
-      {!liste.length && (q || ort.meine ? <>
-        <p className="leise">Keine Karten für diese Filter.</p>
-        <button type="button" onClick={() => gehe({ setsuche: null, meine: null }, true)}>Filter zurücksetzen</button>
-      </> : <p className="leise">Kein Set gefunden.</p>)}
+      {!liste.length && <>
+        <p className="leise">Kein passendes Set</p>
+        <button type="button" onClick={() => gehe({ setsuche: null, meine: null }, true)}>Suche löschen</button>
+      </>}
       <ul className="sets-liste">
             {liste.map(set => {
               const eigene = zahl.get(set.id) ?? 0;
@@ -155,7 +139,7 @@ export function Sets(props: AnsichtProps) {
                     <strong className="sets-name">{set.name}</strong>
                     <small className="leise">{[set.kuerzel, set.erschienen.slice(0, 4), set.englisch && "nur Englisch"].filter(Boolean).join(" · ")}</small>
                     <span className="sets-zahl">{eigene} / {set.anzahl}</span>
-                    {ort.sort === "wert" && <small>Fehlender Wert {euro(werte.get(set.id))}</small>}
+                    {ort.sort === "wert" && <small>{werte.get(set.id)?.text("Fehlender Wert ", true)}</small>}
                     <span className="sets-balken" aria-hidden><span style={{ width: `${Math.min(100, (eigene / (set.anzahl || 1)) * 100)}%` }} /></span>
                   </button>
                 </li>

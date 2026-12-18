@@ -11,7 +11,7 @@ export function Anmeldung({ anmelden }: { anmelden: (name: string) => void }) {
       <p className="leise">Gib deinen Namen ein. Unter diesem Namen wird deine Sammlung gespeichert, auf jedem Gerät.</p>
       <form onSubmit={e => { e.preventDefault(); if (schluessel) anmelden(schluessel); }}>
         <label>Dein Name <input value={text} onChange={e => setText(e.target.value)} autoComplete="nickname" autoFocus maxLength={40} /></label>
-        <button type="submit" disabled={!schluessel}>Los geht's</button>
+        <button type="submit" className="primaer" disabled={!schluessel}>Los geht's</button>
       </form>
     </main>
   );

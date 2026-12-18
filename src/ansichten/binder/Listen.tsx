@@ -2,7 +2,8 @@ import { Skelett } from "../Skelett";
 import { useEffect, useMemo, useState } from "react";
 import { bildKlein, ladeAlle, ladeJson } from "../../daten/laden";
 import { sucheKarten } from "../../daten/suche";
-import { euro, preis, usePreisStand } from "../../daten/preise";
+import { summe } from "../sammlung/summen";
+import { usePreisStand } from "../../daten/preise";
 import { useOrt } from "../../ort";
 import { kartenSchluessel } from "../../sammlung/schluessel";
 import type { Karte, SetInfo } from "../../typen";
@@ -29,8 +30,7 @@ export function Listen({ s, oeffnen }: AnsichtProps) {
   const { treffer, mehr } = useMemo(() => sucheKarten(alle ?? [], sets, frage), [alle, sets, frage]);
   const karten = useMemo(() => liste && alle ? alle.filter(k => liste.karten[kartenSchluessel(k.id)]) : [], [alle, liste]);
   const eigene = karten.filter(k => s.hat(k.id));
-  const wert = eigene.reduce((sum, k) => sum + s.anzahl(k.id) * (preis(k) ?? 0), 0);
-  const fehlt = karten.reduce((sum, k) => sum + (s.hat(k.id) ? 0 : preis(k) ?? 0), 0);
+  const fehlt = karten.filter(k => !s.hat(k.id));
   const aendern = (k: Karte, hinzu: boolean) => s.setze(["listen", id, "karten", kartenSchluessel(k.id)], hinzu || null);
 
   return <section className="binder-auto">
@@ -66,10 +66,12 @@ export function Listen({ s, oeffnen }: AnsichtProps) {
     {fehler && <p role="alert">Kartenliste konnte nicht geladen werden.</p>}
     {!fehler && !alle && <Skelett />}
     {liste && alle && <>
-      <strong>{liste.name}: {eigene.length}/{karten.length} · Wert ~{euro(wert)}{fehlt > 0 && " · fehlt noch ~" + euro(fehlt)}</strong>
+      <strong>{liste.name}: {eigene.length}/{karten.length} · {summe(eigene, s.anzahl).text("Wert ~")}
+        {fehlt.length > 0 && " · " + summe(fehlt).text("fehlt noch ~", true)}</strong>
+      {!karten.length && <p>Noch keine Karten. Suche eine Karte und tippe auf +.</p>}
       <div className="binder-suche">
         <label>Karte hinzufügen<input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          placeholder="Name, Kürzel oder Nummer" value={frage} onChange={e => setFrage(e.target.value)} /></label>
+          placeholder="Name oder Set + Nummer, z. B. MEW 199" value={frage} onChange={e => setFrage(e.target.value)} /></label>
         {frage.trim().length >= 2 && <ul className="binder-treffer" aria-label="Treffer">
           {treffer.map(k => {
             const bild = bildKlein(k), drin = !!liste.karten[kartenSchluessel(k.id)];
@@ -78,7 +80,7 @@ export function Listen({ s, oeffnen }: AnsichtProps) {
               <span>{k.name} <small>{k.set} {k.nr}</small></span>{drin ? "✓" : "+"}
             </button></li>;
           })}
-          {!treffer.length && <li>Keine Treffer.</li>}
+          {!treffer.length && <li>Keine Treffer. Prüfe Setkürzel und Nummer.</li>}
           {mehr && <li>Mehr als 200 Treffer – genauer suchen</li>}
         </ul>}
       </div>

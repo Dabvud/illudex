@@ -10,6 +10,7 @@ import { Binder } from "./ansichten/Binder";
 import { useOrt, gehe, tiefe } from "./ort";
 import type { Aenderung } from "./hinweis";
 import { kartenSchluessel } from "./sammlung/schluessel";
+import { ladeAlle, ladeJson } from "./daten/laden";
 import { KartenDialog } from "./ansichten/KartenDialog";
 
 // Reiter wie die Bereiche in Bisasaldo; der aktive steht in der Adresse (?r=…)
@@ -41,6 +42,12 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
   const [offline, setOffline] = useState(false);
   const s = useSammlung(speicher, name);
 
+  // Große Daten schon laden, während Firebase sich anmeldet (Puffer verhindert Doppelabrufe)
+  useEffect(() => {
+    if (!name) return;
+    ladeJson("illudex.json").catch(() => {});
+    if (localStorage.getItem("illudex.basis") !== "0") ladeAlle().catch(() => {});
+  }, [name]);
   useEffect(() => {
     if (!name || speicher) return;
     // Ohne Firebase Karten trotzdem zeigen; Häkchen gelten dann nur bis zum Neuladen.
@@ -64,12 +71,14 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
     let uhr = 0;
     const neu = (e: Event) => {
       const { id, name: kname, art } = (e as CustomEvent<Aenderung>).detail, s0 = sRef.current;
-      const text = art === "besitz"
+      const text = art === "kauf" ? `${kname} gekauft – von der Wunschliste genommen` : art === "besitz"
         ? (s0.anzahl(id) ? `${kname} aus der Sammlung genommen${s0.anzahl(id) > 1 ? ` (${s0.anzahl(id)} Exemplare)` : ""}` : `${kname} zur Sammlung hinzugefügt`)
         : (s0.wunsch(id) ? `${kname} von der Wunschliste genommen` : `${kname} auf die Wunschliste gesetzt`);
-      const vorher = art === "besitz" ? s0.anzahl(id) : s0.wunsch(id);
-      setHinweis({ text, zurueck: () => art === "besitz" ? sRef.current.setzeAnzahl(id, vorher as number)
-        : sRef.current.setze(["wunsch", kartenSchluessel(id)], vorher ? true : null) });
+      const vorher = art === "wunsch" ? s0.wunsch(id) : s0.anzahl(id);
+      setHinweis({ text, zurueck: () => {
+        if (art !== "wunsch") sRef.current.setzeAnzahl(id, vorher as number);
+        if (art !== "besitz") sRef.current.setze(["wunsch", kartenSchluessel(id)], art === "kauf" || vorher ? true : null);
+      } });
       clearTimeout(uhr); uhr = window.setTimeout(() => setHinweis(null), 5000);
     };
     addEventListener("illudex-aenderung", neu);
@@ -97,7 +106,9 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
       {offline ? <p className="fehler" role="alert">Keine Verbindung zum Speicher – Änderungen gelten nur bis zum Neuladen.</p>
         : s.fehler && <p className="fehler" role="alert">{s.fehler}</p>}
       <main>
-        {!props || !s.geladen ? <p className="leise laden" role="status">Sammlung wird geladen …</p>
+        {s.ladeFehler ? <div className="fehler laden" role="alert"><p>Sammlung konnte nicht geladen werden. Deine Karten sind nicht weg – bitte Verbindung prüfen.</p>
+            <button type="button" onClick={s.neuLaden}>Erneut versuchen</button></div>
+          : !props || !s.geladen ? <p className="leise laden" role="status">Sammlung wird geladen …</p>
           : reiter === "Illudex" ? <Illudex {...props} />
           : reiter === "Katalog" ? <Katalog {...props} />
           : reiter === "Sammlung" ? <MeineSammlung {...props} />

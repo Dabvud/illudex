@@ -69,7 +69,7 @@ export function KartenSuche({ s, oeffnen, children }: React.PropsWithChildren<An
     <div className="katalog-eingabe">
       <label className="suche-feld">Karten suchen
         <input type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          role="combobox" placeholder="Pokémon, Trainer oder Karte suchen, z. B. N"
+          role="combobox" placeholder="Name oder Set + Nummer, z. B. MEW 199"
           aria-expanded={sichtbar} aria-controls="suche-vorschlaege" aria-autocomplete="list"
           aria-activedescendant={sichtbar && tipps[aktiv] ? "tipp-" + aktiv : undefined}
           value={q} onFocus={() => zeige(true)} onBlur={() => zeige(false)}
@@ -96,7 +96,7 @@ export function KartenSuche({ s, oeffnen, children }: React.PropsWithChildren<An
       </div>
     </div>
     {children}
-    {braucht && (fehler ? <p role="alert">Suche gerade nicht verfügbar.</p>
+    {braucht && (fehler ? <p role="alert">Suche gerade nicht verfügbar. <button onClick={() => setFehler(false)}>Nochmal</button></p>
       : frage.length < 2 ? <p className="leise">Mindestens 2 Zeichen eingeben</p>
       : !daten ? <Skelett />
       : ergebnis && <>
@@ -104,8 +104,9 @@ export function KartenSuche({ s, oeffnen, children }: React.PropsWithChildren<An
           {formen.map(f => <button key={f} aria-pressed={(art ?? "alle") === f.toLowerCase()}
             onClick={() => gehe({ form: f === "Alle" ? null : f.toLowerCase() })}>{f}</button>)}
         </div>
-        <KartenRaster key={frage} karten={ergebnis.treffer} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl}
-          standard={{ art: "datum", auf: false }} oeffnen={oeffnen} />
+        {!ergebnis.treffer.length ? <p>Keine passende Karte. <button onClick={() => gehe({ q: null, form: null }, true)}>Suche löschen</button></p>
+          : <KartenRaster key={frage} karten={ergebnis.treffer} besitz={s.hat} umschalten={s.umschalten} wunsch={s.wunsch} umschaltenWunsch={s.umschaltenWunsch} anzahl={s.anzahl}
+          standard={{ art: "datum", auf: false }} oeffnen={oeffnen} />}
         {ergebnis.mehr && <p className="leise suche-mehr">Mehr als 200 Treffer – genauer suchen</p>}
       </>)}
   </section>;

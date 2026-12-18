@@ -60,7 +60,7 @@ test("Preise aktualisieren holt Live-Preise für die sichtbaren Karten", async (
   await userEvent.click(screen.getByText("Filter & Aktionen"));
   await userEvent.click(screen.getByRole("button", { name: "Preise aktualisieren" }));
   expect(await screen.findByText("~1,50 €")).toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent("1 von 1 Preisen aktualisiert");
+  expect(screen.getByRole("status")).toHaveTextContent("1 Preis aktualisiert");
   expect(fetch).toHaveBeenCalledWith("https://api.tcgdex.net/v2/de/cards/sv08-099");
   expect(screen.getByRole("button", { name: "Preise aktualisieren" })).toBeEnabled();
 });
