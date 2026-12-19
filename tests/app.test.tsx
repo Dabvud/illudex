@@ -14,7 +14,7 @@ it("neuer Name: warnt vor Tippfehlern, legt erst auf ausdrücklichen Knopf an un
   render(<App speicherFabrik={async () => speicherImSpeicher()} />);
   await user.type(screen.getByRole("textbox", { name: "Dein Name" }), "Mia");
   expect(await screen.findByText(/Unter „mia“ gibt es noch keine Sammlung/)).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Neue Sammlung „mia“ anlegen" }));
+  await user.click(screen.getByRole("button", { name: "Neue Sammlung anlegen" }));
   expect(localStorage.getItem("illudex.name")).toBe("mia");
   for (const name of ["Illudex", "Katalog", "Sammlung", "Binder"]) {
     expect(screen.getByRole("button", { name })).toBeVisible();

@@ -26,7 +26,7 @@ export function Anmeldung({ anmelden, zaehle, bekannte }: {
     : stand === "fehler" ? "Konnte gerade nicht nachsehen (keine Verbindung?). Du kannst trotzdem weitermachen."
     : stand === "neu" ? <>Unter „{schluessel}“ gibt es noch keine Sammlung. Prüf die Schreibweise – oder leg eine neue an.</>
     : `Sammlung gefunden: ${stand} ${stand === 1 ? "Karte" : "Karten"}`;
-  const knopf = !schluessel || stand === "pruefe" ? "Weiter" : stand === "neu" ? `Neue Sammlung „${schluessel}“ anlegen` : `Weiter als „${schluessel}“`;
+  const knopf = !schluessel || stand === "pruefe" ? "Weiter" : stand === "neu" ? "Neue Sammlung anlegen" : `Weiter als „${schluessel}“`;
 
   return (
     <main className="anmeldung">

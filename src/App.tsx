@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, useRef, type CSSProperties } from "react";
 import type { Karte } from "./typen";
 import { firebaseSpeicher, spaeterSpeicher, speicherImSpeicher, type Speicher } from "./sammlung/speicher";
 import { gemerkterStand, gemerkteNamen, useSammlung } from "./sammlung/useSammlung";
@@ -13,6 +13,7 @@ import { useOrt, gehe, tiefe } from "./ort";
 import type { Aenderung } from "./hinweis";
 import { kartenSchluessel } from "./sammlung/schluessel";
 import { ladeJson } from "./daten/laden";
+import "./zeiger";
 
 // Reiter wie die Bereiche in Bisasaldo; der aktive steht in der Adresse (?r=…)
 const REITER = ["Illudex", "Katalog", "Sammlung", "Binder"] as const;
@@ -135,6 +136,8 @@ export function App({ speicherFabrik = firebaseSpeicher }: { speicherFabrik?: ()
       </div>}
       {/* Große Navigation unten, mit dem Daumen erreichbar */}
       <nav className="reiter" aria-label="Bereiche">
+        {/* Markierung gleitet zum gewählten Reiter */}
+        <span className="reiter-pille" aria-hidden="true" style={{ "--i": REITER.indexOf(reiter) } as CSSProperties} />
         {REITER.map(r => (
           <button key={r} type="button" aria-current={r === reiter ? "page" : undefined} onClick={() => setReiter(r)}>
             <Symbol d={SYMBOL[r]} />{r}</button>

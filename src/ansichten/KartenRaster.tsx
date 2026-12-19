@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { Karte, SetInfo } from "../typen";
 import { bildKlein, ladeJson } from "../daten/laden";
 import { aktualisierePreise, euro, preis, usePreisStand } from "../daten/preise";
@@ -135,7 +135,8 @@ export function KartenRaster({ karten, besitz, umschalten, oeffnen, standard = {
               {labels.map(l => <button key={l} type="button" className="chip" aria-pressed={seltenheiten.has(l)} onClick={() => seltenheit(l)}>{l}</button>)}
             </div>
           )}
-          <button type="button" disabled={!!fortschritt || !sichtbar.length} onClick={preiseHolen}
+          <button type="button" disabled={!!fortschritt || !sichtbar.length} onClick={preiseHolen} className={fortschritt ? "laeuft" : undefined}
+                  style={fortschritt ? { "--p": `${(100 * +fortschritt.split("/")[0]) / Math.max(1, +fortschritt.split("/")[1])}%` } as CSSProperties : undefined}
                   title="Holt aktuelle Cardmarket-Preise für die sichtbaren Karten">{fortschritt ? `Preise ${fortschritt}` : "Preise aktualisieren"}</button>
           <button type="button" className="chip" aria-pressed={waehlen} onClick={() => { setWaehlen(w => !w); setAuswahl(new Set()); }}>Auswählen</button>
         </div>

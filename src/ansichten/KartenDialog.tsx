@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bildGross, ladeJson } from "../daten/laden";
+import { zeiger } from "../zeiger";
 import { euro, preis, preis30, usePreisStand } from "../daten/preise";
 import namen from "../daten/pokemon_namen.json" with { type: "json" };
 import { useOrt } from "../ort";
@@ -71,6 +72,10 @@ export function KartenDialog({ karte, liste, schliessen, s, speicher, name }: Pr
     const element = dialog.current!;
     if (element.showModal) element.showModal();
     else element.open = true;
+    // Aus der angetippten Stelle aufgehen
+    const r = element.getBoundingClientRect();
+    element.style.setProperty("--ox", `${Math.round(zeiger.x - r.left)}px`);
+    element.style.setProperty("--oy", `${Math.round(zeiger.y - r.top)}px`);
     ladeJson<SetInfo[]>("sets.json").then(setSets, () => setSets([]));
     return () => element.close?.();
   }, []);

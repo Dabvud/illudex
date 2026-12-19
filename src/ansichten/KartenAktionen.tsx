@@ -1,5 +1,6 @@
 import type { Karte } from "../typen";
 import { melde } from "../hinweis";
+import { pop } from "../zeiger";
 import "../stil/pokedex.css";
 
 /** Unter jeder Karte: Karten-Symbol mit ＋ (habe ich) und ♡ (Wunschliste), überall gleich. */
@@ -12,7 +13,8 @@ export function KartenAktionen({ k, meins, umschalten, gewuenscht, umschaltenWun
       <button type="button" className={"kachel-plus" + (meins ? " an" : "")} aria-pressed={meins}
         aria-label={`${k.name} ${k.nr} ${meins ? "aus der Sammlung nehmen" : "zur Sammlung hinzufügen"}`}
         title={meins ? "In der Sammlung – tippen zum Entfernen" : "Zur Sammlung hinzufügen"}
-        onClick={() => {
+        onClick={e => {
+          if (!meins) pop(e.currentTarget);
           // Gewünschte Karte gekauft: gleich von der Wunschliste nehmen (Rückgängig stellt beides her)
           const kauf = !meins && gewuenscht && umschaltenWunsch;
           melde({ id: k.id, name: k.name, art: kauf ? "kauf" : "besitz" });
@@ -26,7 +28,7 @@ export function KartenAktionen({ k, meins, umschalten, gewuenscht, umschaltenWun
       {umschaltenWunsch && <button type="button" className={"herz" + (gewuenscht ? " an" : "")} aria-pressed={!!gewuenscht}
         aria-label={`${k.name} ${k.nr} ${gewuenscht ? "von der Wunschliste nehmen" : "auf die Wunschliste"}`}
         title={gewuenscht ? "Auf der Wunschliste" : "Auf die Wunschliste"}
-        onClick={() => { melde({ id: k.id, name: k.name, art: "wunsch" }); umschaltenWunsch(k.id); }}>{gewuenscht ? "♥" : "♡"}</button>}
+        onClick={e => { if (!gewuenscht) pop(e.currentTarget); melde({ id: k.id, name: k.name, art: "wunsch" }); umschaltenWunsch(k.id); }}>{gewuenscht ? "♥" : "♡"}</button>}
     </div>
   );
 }

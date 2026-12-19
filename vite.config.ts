@@ -27,6 +27,7 @@ export default defineConfig({
       workbox: {
         // Daten und Kartenbilder nicht vorab laden: zu groß; zur Laufzeit puffern.
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
+        globIgnores: ["**/vorschau.png"],  // nur für Link-Vorschauen, nicht offline nötig
         runtimeCaching: [
           // Kartendaten ändern sich wöchentlich: sofort aus dem Cache, Aktualisierung im Hintergrund
           { urlPattern: /\/daten\/.*\.json$/, handler: "StaleWhileRevalidate", options: { cacheName: "daten" } },
